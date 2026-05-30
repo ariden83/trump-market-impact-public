@@ -39,3 +39,9 @@ test('analyzeWithRules returns the full impact-result shape', () => {
     assert.ok(typeof v.rationale === 'string');
   }
 });
+
+test('detectThemes is safe on null, undefined, and non-string input', () => {
+  assert.deepStrictEqual(detectThemes(null), []);
+  assert.deepStrictEqual(detectThemes(undefined), []);
+  assert.deepStrictEqual(detectThemes(42), []);
+});

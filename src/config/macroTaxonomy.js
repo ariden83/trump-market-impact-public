@@ -6,7 +6,7 @@
 module.exports = [
   {
     theme: 'tariffs_china',
-    keywords: ['tariff on china', 'tariffs on china', 'china tariff', 'tariff', 'tariffs', 'china'],
+    keywords: ['tariff', 'tariffs', 'china'], // unused for this theme: matching is gated by requireAll below
     requireAll: ['china', 'tariff'], // matches only if BOTH word-stems appear
     weight: 3,
     impacts: { es: 'down', nq: 'down', vix: 'up', usdcnh: 'up', gold: 'up', btc: 'down' },

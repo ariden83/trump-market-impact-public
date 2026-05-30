@@ -13,7 +13,7 @@ function matchesTheme(text, theme) {
 }
 
 function detectThemes(text) {
-  if (!text) return [];
+  if (typeof text !== 'string' || !text) return [];
   return taxonomy.filter(t => matchesTheme(text, t)).map(t => t.theme);
 }
 
