@@ -42,7 +42,7 @@ async function collectPosts({ adapters = defaultAdapters() } = {}) {
     }
   }
 
-  return all.sort((a, b) => b.timestamp - a.timestamp);
+  return all.sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0));
 }
 
 module.exports = { normalizeForDedup, collectPosts };

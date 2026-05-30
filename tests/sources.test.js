@@ -28,3 +28,15 @@ test('collectPosts isolates a failing adapter', async () => {
   const posts = await collectPosts({ adapters: [ok, bad] });
   assert.strictEqual(posts.length, 1);
 });
+
+test('collectPosts does not collapse distinct posts with empty text', async () => {
+  const a = async () => [{ id: '1', text: '', timestamp: 1, source: 's1', url: 'u', author: 'x', date: '' }];
+  const b = async () => [{ id: '2', text: '', timestamp: 2, source: 's2', url: 'u', author: 'x', date: '' }];
+  const posts = await collectPosts({ adapters: [a, b] });
+  assert.strictEqual(posts.length, 2);
+});
+
+test('normalizeForDedup truncates to 120 characters', () => {
+  const long = 'a'.repeat(200);
+  assert.strictEqual(normalizeForDedup(long).length, 120);
+});
