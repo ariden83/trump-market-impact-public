@@ -27,7 +27,12 @@ function defaultHttpGet(url) {
 }
 
 function formatChartResponse(response) {
-  const result = response.data.chart.result[0];
+  const results = response && response.data && response.data.chart && response.data.chart.result;
+  if (!results || results.length === 0) {
+    const err = response && response.data && response.data.chart && response.data.chart.error;
+    throw new Error(err ? `Yahoo Finance: ${err.code} — ${err.description}` : 'Yahoo Finance returned no data');
+  }
+  const result = results[0];
   const meta = result.meta;
   const timestamps = result.timestamp || [];
   const quote = result.indicators && result.indicators.quote && result.indicators.quote[0];
@@ -44,13 +49,16 @@ function formatChartResponse(response) {
       volume: quote.volume ? quote.volume[i] : null,
     }));
   } else {
-    const price = meta.regularMarketPrice || meta.chartPreviousClose;
-    if (price) {
+    const price = meta.regularMarketPrice ?? meta.chartPreviousClose;
+    if (price != null) {
       data = [{ date: moment.unix(meta.regularMarketTime).format('YYYY-MM-DD'), timestamp: meta.regularMarketTime, open: price, high: price, low: price, close: price, volume: 0 }];
     }
   }
 
-  const change = meta.regularMarketPrice - meta.chartPreviousClose;
+  const prev = meta.chartPreviousClose;
+  const hasPrev = typeof prev === 'number' && prev !== 0;
+  const change = hasPrev ? meta.regularMarketPrice - prev : null;
+  const changePercent = hasPrev ? (change / prev) * 100 : null;
   const metadata = {
     currency: meta.currency,
     symbol: meta.symbol,
@@ -60,7 +68,7 @@ function formatChartResponse(response) {
     previousClose: meta.chartPreviousClose,
     regularMarketTime: meta.regularMarketTime,
     change,
-    changePercent: (change / meta.chartPreviousClose) * 100,
+    changePercent,
   };
   return { metadata, data };
 }

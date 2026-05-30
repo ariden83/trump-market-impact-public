@@ -40,3 +40,28 @@ test('getAllAssets isolates a failing asset', async () => {
   assert.strictEqual(out.find(x => x.key === 'b').error, true);
   assert.strictEqual(out.find(x => x.key === 'a').currentPrice.price, 50);
 });
+
+test('formatChartResponse falls back to a synthetic point when market is closed', () => {
+  const resp = { data: { chart: { result: [{
+    meta: { currency: 'USD', symbol: '^VIX', regularMarketPrice: 18, chartPreviousClose: 17, regularMarketTime: 1748606400 },
+  }] } } };
+  const out = formatChartResponse(resp);
+  assert.strictEqual(out.data.length, 1);
+  assert.strictEqual(out.data[0].close, 18);
+  assert.ok(out.metadata.changePercent !== null);
+});
+
+test('formatChartResponse throws on a Yahoo error response', () => {
+  const resp = { data: { chart: { result: null, error: { code: 'Not Found', description: 'no such symbol' } } } };
+  assert.throws(() => formatChartResponse(resp), /Yahoo Finance/);
+});
+
+test('formatChartResponse yields null change when previousClose is missing', () => {
+  const resp = { data: { chart: { result: [{
+    meta: { currency: 'USD', symbol: 'X', regularMarketPrice: 10, regularMarketTime: 1748606400 },
+    timestamp: [1748606400], indicators: { quote: [{ open: [10], high: [10], low: [10], close: [10], volume: [1] }] },
+  }] } } };
+  const out = formatChartResponse(resp);
+  assert.strictEqual(out.metadata.change, null);
+  assert.strictEqual(out.metadata.changePercent, null);
+});
