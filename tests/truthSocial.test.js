@@ -34,3 +34,10 @@ test('fetchPosts normalizes raw statuses from the injected fetch', async () => {
   assert.strictEqual(posts.length, 1);
   assert.strictEqual(posts[0].text, 'Drill baby drill');
 });
+
+test('fetchPosts falls back to fixtures when the raw fetch returns an empty array', async () => {
+  const emptyFetch = async () => [];
+  const posts = await fetchPosts({ rawFetch: emptyFetch });
+  assert.ok(posts.length > 0);
+  assert.strictEqual(posts[0].source, 'truth_social');
+});

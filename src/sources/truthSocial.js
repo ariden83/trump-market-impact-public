@@ -1,7 +1,7 @@
 // src/sources/truthSocial.js
 const path = require('path');
 const fs = require('fs');
-const { exec } = require('child_process');
+const { execFile } = require('child_process');
 const moment = require('moment');
 
 const SCRIPT = path.join(__dirname, '../python/truthFetcher.py');
@@ -31,7 +31,7 @@ function normalizeStatus(raw) {
 function pythonRawFetch() {
   return new Promise((resolve, reject) => {
     const account = process.env.TRUTH_ACCOUNT || 'realDonaldTrump';
-    exec(`python3 "${SCRIPT}" "${account}"`, { maxBuffer: 10 * 1024 * 1024 }, (error, stdout, stderr) => {
+    execFile('python3', [SCRIPT, account], { maxBuffer: 10 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (error) return reject(new Error(stderr || error.message));
       try {
         resolve(JSON.parse(stdout));
