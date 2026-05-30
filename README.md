@@ -20,15 +20,26 @@ un moteur hybride règles + LLM (Claude).
 
 ## Installation
 ```bash
-npm install
-pip install -r requirements.txt
-cp .env.example .env   # puis renseigner les identifiants
+make install            # npm install + pip install -r requirements.txt
+cp .env.example .env     # puis renseigner les identifiants
 ```
 
 ## Démarrage
+Via le Makefile (recommandé) :
 ```bash
-npm start         # http://localhost:3002
-npm test          # node --test
+make run     # lance le serveur au premier plan sur http://localhost:3002
+             # le serveur reste live tant que le terminal est ouvert ;
+             # Ctrl-C (ou fermeture du terminal) l'arrête
+make dev     # idem avec rechargement automatique (node --watch)
+make test    # lance la suite de tests
+make stop    # filet de sécurité : tue un serveur resté sur le port 3002
+make help    # liste les commandes
+```
+
+Ou directement via npm :
+```bash
+npm start    # http://localhost:3002
+npm test     # node --test
 ```
 
 ## Mode dégradé
