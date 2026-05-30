@@ -33,16 +33,39 @@ function buildImpactSchema() {
   return { type: 'object', properties, required: ASSET_KEYS, additionalProperties: false };
 }
 
+const IMPACT_SCHEMA = buildImpactSchema();
+
 function neutralImpact(rationale = '') {
   return { direction: 'neutral', magnitude: 0, confidence: 0, rationale };
 }
 
+function clampConfidence(c) {
+  if (typeof c !== 'number' || Number.isNaN(c)) return 0;
+  return Math.max(0, Math.min(1, c));
+}
+
+function isValidImpact(entry) {
+  return entry
+    && ['bullish', 'bearish', 'neutral'].includes(entry.direction)
+    && typeof entry.magnitude === 'number'
+    && typeof entry.confidence === 'number'
+    && typeof entry.rationale === 'string';
+}
+
 function parseImpactResponse(response) {
   const block = (response.content || []).find(b => b.type === 'text');
-  const raw = block ? JSON.parse(block.text) : {};
+  let raw;
+  try {
+    raw = block ? JSON.parse(block.text) : {};
+  } catch (err) {
+    throw new Error(`LLM returned non-JSON content: ${err.message}`);
+  }
   const perAsset = {};
   for (const key of ASSET_KEYS) {
-    perAsset[key] = raw[key] || neutralImpact();
+    const entry = raw[key];
+    perAsset[key] = isValidImpact(entry)
+      ? { ...entry, confidence: clampConfidence(entry.confidence) }
+      : neutralImpact();
   }
   return perAsset;
 }
@@ -50,12 +73,13 @@ function parseImpactResponse(response) {
 // `client` is injectable for tests. In production it defaults to a real Anthropic client
 // constructed from ANTHROPIC_API_KEY in the environment.
 async function classifyImpact(post, { client, model } = {}) {
+  if (!post || !post.text) throw new Error('classifyImpact: post.text is required');
   const anthropic = client || new Anthropic();
   const response = await anthropic.messages.create({
     model: model || process.env.IMPACT_MODEL || 'claude-opus-4-8',
     max_tokens: 2048,
     system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
-    output_config: { format: { type: 'json_schema', schema: buildImpactSchema() } },
+    output_config: { format: { type: 'json_schema', schema: IMPACT_SCHEMA } },
     messages: [{ role: 'user', content: `Post by Donald Trump:\n"""${post.text}"""` }],
   });
   return parseImpactResponse(response);

@@ -4,7 +4,10 @@ const { buildImpactSchema, parseImpactResponse, classifyImpact } = require('../s
 
 test('buildImpactSchema requires one property per asset key', () => {
   const schema = buildImpactSchema();
-  assert.ok('es' in schema.properties && 'btc' in schema.properties);
+  const keys = Object.keys(schema.properties);
+  assert.strictEqual(keys.length, 10);
+  assert.ok(keys.includes('es') && keys.includes('btc') && keys.includes('usdcnh'));
+  assert.deepStrictEqual([...schema.required].sort(), [...keys].sort());
   assert.strictEqual(schema.additionalProperties, false);
 });
 
@@ -38,4 +41,20 @@ test('classifyImpact calls the injected client and returns per-asset impacts', a
   assert.strictEqual(receivedParams.model, 'claude-opus-4-8');
   assert.ok(Array.isArray(receivedParams.system));
   assert.deepStrictEqual(receivedParams.system[0].cache_control, { type: 'ephemeral' });
+  assert.strictEqual(receivedParams.output_config.format.type, 'json_schema');
+});
+
+test('parseImpactResponse clamps confidence and rejects partial objects', () => {
+  const resp = { content: [{ type: 'text', text: JSON.stringify({
+    es: { direction: 'bearish', magnitude: 2, confidence: 1.5, rationale: 'x' },
+    nq: { direction: 'bearish' }, // partial -> neutral
+  }) }] };
+  const perAsset = parseImpactResponse(resp);
+  assert.strictEqual(perAsset.es.confidence, 1); // clamped
+  assert.strictEqual(perAsset.nq.direction, 'neutral'); // partial rejected
+});
+
+test('parseImpactResponse throws a contextual error on malformed JSON', () => {
+  const resp = { content: [{ type: 'text', text: 'not json{' }] };
+  assert.throws(() => parseImpactResponse(resp), /non-JSON/);
 });
