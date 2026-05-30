@@ -75,11 +75,14 @@ function parseImpactResponse(response) {
 async function classifyImpact(post, { client, model } = {}) {
   if (!post || !post.text) throw new Error('classifyImpact: post.text is required');
   const anthropic = client || new Anthropic();
-  const response = await anthropic.beta.messages.create({
+  // Structured output via output_config.format (verified live against the API:
+  // the older `output_format` shape is rejected as deprecated). SDK 0.69 doesn't
+  // type `output_config` but forwards the body param; the API enforces the schema.
+  const response = await anthropic.messages.create({
     model: model || process.env.IMPACT_MODEL || 'claude-opus-4-8',
     max_tokens: 2048,
     system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
-    output_format: { type: 'json_schema', schema: IMPACT_SCHEMA },
+    output_config: { format: { type: 'json_schema', schema: IMPACT_SCHEMA } },
     messages: [{ role: 'user', content: `Post by Donald Trump:\n"""${post.text}"""` }],
   });
   return parseImpactResponse(response);

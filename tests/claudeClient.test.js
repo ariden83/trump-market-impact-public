@@ -25,15 +25,13 @@ test('parseImpactResponse normalizes a structured-output text block', () => {
   assert.strictEqual(perAsset.btc.direction, 'neutral'); // missing assets filled neutral
 });
 
-test('classifyImpact calls the injected beta client and returns per-asset impacts', async () => {
+test('classifyImpact calls the injected client and returns per-asset impacts', async () => {
   let receivedParams = null;
   const fakeClient = {
-    beta: {
-      messages: {
-        create: async (params) => {
-          receivedParams = params;
-          return { content: [{ type: 'text', text: JSON.stringify({ gold: { direction: 'bullish', magnitude: 3, confidence: 0.9, rationale: 'safe haven' } }) }] };
-        },
+    messages: {
+      create: async (params) => {
+        receivedParams = params;
+        return { content: [{ type: 'text', text: JSON.stringify({ gold: { direction: 'bullish', magnitude: 3, confidence: 0.9, rationale: 'safe haven' } }) }] };
       },
     },
   };
@@ -43,7 +41,7 @@ test('classifyImpact calls the injected beta client and returns per-asset impact
   assert.strictEqual(receivedParams.model, 'claude-opus-4-8');
   assert.ok(Array.isArray(receivedParams.system));
   assert.deepStrictEqual(receivedParams.system[0].cache_control, { type: 'ephemeral' });
-  assert.strictEqual(receivedParams.output_format.type, 'json_schema');
+  assert.strictEqual(receivedParams.output_config.format.type, 'json_schema');
 });
 
 test('parseImpactResponse clamps confidence and rejects partial objects', () => {
