@@ -35,11 +35,30 @@ function renderPosts(posts, onSelect) {
   const el = document.getElementById('posts');
   el.innerHTML = '';
   posts.forEach((p, i) => {
-    const themes = (p.impact && p.impact.themes || []).map(t => `<span>${t}</span>`).join('');
-    const engine = p.impact ? p.impact.engine : '';
     const div = document.createElement('div');
     div.className = 'post' + (i === 0 ? ' active' : '');
-    div.innerHTML = `<div class="meta">${p.date} · ${p.source} <span class="engine">${engine}</span></div><div class="text">${p.text}</div><div class="themes">${themes}</div>`;
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = `${p.date} · ${p.source} `;
+    const engine = document.createElement('span');
+    engine.className = 'engine';
+    engine.textContent = p.impact ? p.impact.engine : '';
+    meta.appendChild(engine);
+
+    const text = document.createElement('div');
+    text.className = 'text';
+    text.textContent = p.text;
+
+    const themes = document.createElement('div');
+    themes.className = 'themes';
+    for (const t of (p.impact && p.impact.themes) || []) {
+      const span = document.createElement('span');
+      span.textContent = t;
+      themes.appendChild(span);
+    }
+
+    div.append(meta, text, themes);
     div.addEventListener('click', () => {
       document.querySelectorAll('.post').forEach(n => n.classList.remove('active'));
       div.classList.add('active');
