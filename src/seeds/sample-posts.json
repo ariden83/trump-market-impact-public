@@ -1,0 +1,29 @@
+[
+  {
+    "id": "fixture-1",
+    "text": "We will impose massive TARIFFS on China if they do not make a deal. Our country has been ripped off for years!",
+    "date": "2026-05-30",
+    "timestamp": 1748606400000,
+    "source": "truth_social",
+    "url": "https://truthsocial.com/@realDonaldTrump/fixture-1",
+    "author": "realDonaldTrump"
+  },
+  {
+    "id": "fixture-2",
+    "text": "DRILL BABY DRILL. Energy prices are coming WAY down, good for every American family.",
+    "date": "2026-05-30",
+    "timestamp": 1748602800000,
+    "source": "truth_social",
+    "url": "https://truthsocial.com/@realDonaldTrump/fixture-2",
+    "author": "realDonaldTrump"
+  },
+  {
+    "id": "fixture-3",
+    "text": "Powell must CUT RATES now. The economy is strong but rates are far too high!",
+    "date": "2026-05-30",
+    "timestamp": 1748599200000,
+    "source": "truth_social",
+    "url": "https://truthsocial.com/@realDonaldTrump/fixture-3",
+    "author": "realDonaldTrump"
+  }
+]
