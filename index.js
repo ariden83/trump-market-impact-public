@@ -41,6 +41,8 @@ function createApp({ service = defaultService } = {}) {
 
   app.get('/api/impact/latest', async (req, res) => {
     try {
+      // NOTE (MVP): this re-invokes getPosts per request. Future optimization: have the
+      // polling loop populate a shared in-memory latest-posts cache that routes read.
       const posts = await service.getPosts();
       res.json(posts[0] ? posts[0].impact : null);
     } catch (err) {
