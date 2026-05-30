@@ -11,25 +11,29 @@ function clearCache() {
 // `classify` is injectable for tests; defaults to the real Claude classifier.
 // `threshold` defaults to MATERIALITY_THRESHOLD env (or 2).
 async function analyzePost(post, { classify = classifyImpact, threshold } = {}) {
+  if (post.id == null) throw new Error('analyzePost: post.id is required');
   if (cache.has(post.id)) return cache.get(post.id);
 
   const rulesResult = analyzeWithRules(post);
   const minMateriality = threshold != null ? threshold : Number(process.env.MATERIALITY_THRESHOLD || 2);
-
-  let result = rulesResult;
   const hasLlm = process.env.ANTHROPIC_API_KEY || classify !== classifyImpact;
+
   if (rulesResult.materiality >= minMateriality && hasLlm) {
     try {
       const perAsset = await classify(post, {});
-      result = { ...rulesResult, engine: 'llm', perAsset };
+      const llmResult = { ...rulesResult, engine: 'llm', perAsset };
+      cache.set(post.id, llmResult);
+      return llmResult;
     } catch (err) {
-      console.error(`Impact LLM failed for post ${post.id}, falling back to rules:`, err.message);
-      result = rulesResult;
+      // Do NOT cache the fallback: a transient LLM outage should be retried next poll cycle.
+      console.error(`Impact LLM failed for post ${post.id}, falling back to rules (not cached):`, err.message);
+      return rulesResult;
     }
   }
 
-  cache.set(post.id, result);
-  return result;
+  // Rules-only result is deterministic and safe to cache permanently.
+  cache.set(post.id, rulesResult);
+  return rulesResult;
 }
 
 module.exports = { analyzePost, clearCache };

@@ -38,4 +38,16 @@ test('results are cached by post id (analyzed once)', async () => {
   await analyzePost(post, { classify, threshold: 2 });
   await analyzePost(post, { classify, threshold: 2 });
   assert.strictEqual(llmCalls, 1);
+  const first = await analyzePost(post, { classify, threshold: 2 });
+  assert.strictEqual(first.engine, 'llm'); // the cached result is the LLM result
+});
+
+test('LLM-failure results are not cached and are retried next cycle', async () => {
+  clearCache();
+  let llmCalls = 0;
+  const classify = async () => { llmCalls++; throw new Error('api down'); };
+  const post = { id: 'a5', text: 'Tariffs on China incoming' };
+  await analyzePost(post, { classify, threshold: 2 });
+  await analyzePost(post, { classify, threshold: 2 });
+  assert.strictEqual(llmCalls, 2); // not cached -> retried
 });
