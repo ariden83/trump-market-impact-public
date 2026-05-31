@@ -43,4 +43,37 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 24px; 
   color: #c0392b;
   min-height: 1.2em;
 }
+.analysis {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  width: min(560px, 92vw);
+  max-height: 60vh;
+  overflow: auto;
+  background: #1a1d26;
+  border: 1px solid #2c3140;
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  padding: 1rem 1rem 1.25rem;
+  z-index: 1000;
+}
+.analysis h3 { margin: 0 0 0.75rem; font-size: 15px; }
+.analysis-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: transparent;
+  border: none;
+  color: #aab;
+  font-size: 16px;
+  cursor: pointer;
+}
+.analysis-cols { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+.analysis-col { flex: 1; min-width: 220px; }
+.analysis-col h4 { margin: 0 0 0.5rem; font-size: 13px; color: #9fb3c8; }
+.analysis-row { margin: 0.4rem 0; }
+.analysis-head { font-weight: 600; }
+.analysis .rationale { font-size: 0.9em; color: #aab; }
 [hidden] { display: none !important; }
+.sync-status { font-size: 0.7em; color: #888; font-weight: normal; }
+#scroll-sentinel { height: 1px; }
