@@ -161,6 +161,61 @@ test('GET /api/posts clears session and returns 409 when the service throws Auth
   assert.strictEqual(session.isAuthenticated(), false);
 });
 
+test('GET /api/posts forwards limit/offset to the service and returns posts', async () => {
+  let seenArgs;
+  const app = createApp({
+    session: fakeSession(true),
+    service: { getPosts: async (args) => { seenArgs = args; return [{ id: '1', impact: { postId: '1' } }]; } },
+  });
+  const { status, body } = await get(app, '/api/posts?limit=10&offset=5');
+  assert.strictEqual(status, 200);
+  assert.strictEqual(body[0].id, '1');
+  assert.strictEqual(seenArgs.limit, 10);
+  assert.strictEqual(seenArgs.offset, 5);
+});
+
+test('GET /api/sync/status returns archive summary + backfilling flag', async () => {
+  const app = createApp({
+    session: fakeSession(true),
+    service: { getStore: () => ({ summary: () => ({ total: 3, oldestTimestamp: 1717000000000, newestTimestamp: 1717100000000 }) }) },
+    getBackfilling: () => true,
+  });
+  const { status, body } = await get(app, '/api/sync/status');
+  assert.strictEqual(status, 200);
+  assert.strictEqual(body.total, 3);
+  assert.strictEqual(body.backfilling, true);
+  assert.strictEqual(typeof body.oldestDate, 'string');
+});
+
+test('GET /api/sync/status is gated when unauthenticated', async () => {
+  const app = createApp({ session: fakeSession(false), service: {} });
+  const { status } = await get(app, '/api/sync/status');
+  assert.strictEqual(status, 409);
+});
+
+test('GET /api/post/:id/analysis returns rules + llm from the store', async () => {
+  const app = createApp({
+    session: fakeSession(true),
+    service: { getStore: () => ({ getAnalysis: (id) => ({ id, text: 't', date: 'd', rules: { perAsset: {} }, llm: null, llm_status: 'skipped', llm_attempts: 0 }) }) },
+  });
+  const { status, body } = await get(app, '/api/post/42/analysis');
+  assert.strictEqual(status, 200);
+  assert.strictEqual(body.id, '42');
+  assert.strictEqual(body.llm_status, 'skipped');
+});
+
+test('GET /api/post/:id/analysis returns 404 when missing', async () => {
+  const app = createApp({ session: fakeSession(true), service: { getStore: () => ({ getAnalysis: () => null }) } });
+  const { status } = await get(app, '/api/post/999/analysis');
+  assert.strictEqual(status, 404);
+});
+
+test('GET /api/post/:id/analysis is gated when unauthenticated', async () => {
+  const app = createApp({ session: fakeSession(false), service: {} });
+  const { status } = await get(app, '/api/post/1/analysis');
+  assert.strictEqual(status, 409);
+});
+
 test('an API route returns 500 JSON when the service throws', async () => {
   const app = createApp({ service: { getAssets: async () => { throw new Error('boom'); } } });
   const { status, body } = await get(app, '/api/assets');

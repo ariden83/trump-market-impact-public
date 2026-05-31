@@ -1,38 +1,23 @@
 // src/app.js
-const fs = require('fs');
 const path = require('path');
-const moment = require('moment');
-const { collectPosts } = require('./sources');
-const { analyzePost } = require('./api/impactEngine');
+const fs = require('fs');
+const { createPostStore } = require('./store/postStore');
 const { getAllAssets, getAssetData } = require('./api/marketData');
 const assets = require('./config/assets');
 
-const POSTS_DIR = path.join(__dirname, '../posts-data');
-
-function archivePosts(posts) {
-  try {
-    if (!fs.existsSync(POSTS_DIR)) fs.mkdirSync(POSTS_DIR, { recursive: true });
-    const file = path.join(POSTS_DIR, `trump-posts-${moment().format('YYYY-MM-DD')}.json`);
-    fs.writeFileSync(file, JSON.stringify(posts, null, 2), 'utf8');
-  } catch (err) {
-    console.error('Failed to archive posts:', err.message);
+let store;
+function getStore() {
+  if (!store) {
+    const dbPath = process.env.POSTS_DB || path.join(__dirname, '../posts-data/trump-posts.db');
+    if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+    store = createPostStore(dbPath);
+    store.init();
   }
+  return store;
 }
 
-async function analyzePosts(posts, opts = {}) {
-  const analyzed = [];
-  for (const post of posts) {
-    const impact = await analyzePost(post, opts);
-    analyzed.push({ ...post, impact });
-  }
-  return analyzed;
-}
-
-async function getPosts(opts = {}) {
-  const posts = await collectPosts(opts);
-  const analyzed = await analyzePosts(posts, opts);
-  archivePosts(analyzed);
-  return analyzed;
+async function getPosts({ limit = 50, offset = 0 } = {}) {
+  return getStore().getRecent(limit, offset);
 }
 
 async function getAssets(period = '1d', opts = {}) {
@@ -45,4 +30,4 @@ async function getAssetHistory(key, period = '1d', opts = {}) {
   return getAssetData(asset, period, opts);
 }
 
-module.exports = { analyzePosts, getPosts, getAssets, getAssetHistory, archivePosts };
+module.exports = { getPosts, getAssets, getAssetHistory, getStore };

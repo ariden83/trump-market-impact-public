@@ -7,6 +7,10 @@ const defaultService = require('./src/app');
 const defaultSession = require('./src/auth/session');
 const defaultAuth = require('./src/auth/truthAuth');
 const { AuthError } = require('./src/auth/errors');
+const truthSocial = require('./src/sources/truthSocial');
+const { createSyncService } = require('./src/sync/syncService');
+const { runRules, runLlm } = require('./src/api/impactEngine');
+const { classifyLlmError } = require('./src/llm/llmErrors');
 
 // createApp accepts an injectable service for testing.
 function createApp({
@@ -14,6 +18,7 @@ function createApp({
   session = defaultSession,
   auth = defaultAuth,
   onAuthenticated = async () => {},
+  getBackfilling = () => false,
 } = {}) {
   const app = express();
   app.use(cors());
@@ -67,12 +72,11 @@ function createApp({
   app.get('/api/posts', async (req, res) => {
     if (!session.isAuthenticated()) return res.status(409).json({ error: 'auth_required' });
     try {
-      res.json(await service.getPosts());
+      const limit = Math.min(Number(req.query.limit) || 50, 200);
+      const offset = Number(req.query.offset) || 0;
+      res.json(await service.getPosts({ limit, offset }));
     } catch (err) {
-      if (err instanceof AuthError) {
-        session.clear();
-        return res.status(409).json({ error: 'auth_required' });
-      }
+      if (err instanceof AuthError) { session.clear(); return res.status(409).json({ error: 'auth_required' }); }
       console.error(err);
       res.status(500).json({ error: 'posts failed' });
     }
@@ -95,6 +99,35 @@ function createApp({
     }
   });
 
+  app.get('/api/sync/status', (req, res) => {
+    if (!session.isAuthenticated()) return res.status(409).json({ error: 'auth_required' });
+    try {
+      const s = service.getStore().summary();
+      const toDate = (ts) => (ts ? new Date(ts).toISOString().slice(0, 10) : null);
+      res.json({
+        total: s.total,
+        backfilling: getBackfilling(),
+        oldestDate: toDate(s.oldestTimestamp),
+        newestDate: toDate(s.newestTimestamp),
+      });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'sync status failed' });
+    }
+  });
+
+  app.get('/api/post/:id/analysis', (req, res) => {
+    if (!session.isAuthenticated()) return res.status(409).json({ error: 'auth_required' });
+    try {
+      const analysis = service.getStore().getAnalysis(req.params.id);
+      if (!analysis) return res.status(404).json({ error: 'not found' });
+      res.json(analysis);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'analysis failed' });
+    }
+  });
+
   app.get('*', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
   });
@@ -104,29 +137,58 @@ function createApp({
 
 function start() {
   const port = process.env.PORT || 3002;
+  const store = defaultService.getStore();
+  const threshold = Number(process.env.MATERIALITY_THRESHOLD || 2);
+  const maxAttempts = Number(process.env.MAX_ANALYSIS_ATTEMPTS || 3);
+  const floorTimestamp = Date.now() - Number(process.env.TRUTH_BACKFILL_MAX_AGE_DAYS || 730) * 86400000;
+  const llmAvailable = !!process.env.ANTHROPIC_API_KEY;
 
-  // Polling loop: refresh posts (and re-run impact analysis) on an interval.
-  const interval = Number(process.env.POLL_INTERVAL_MS || 90000);
-  const poll = async () => {
-    if (!defaultSession.isAuthenticated()) return; // no fetch until logged in
-    try {
-      const posts = await defaultService.getPosts();
-      console.log(`${posts.length} posts analysés à ${new Date().toISOString()}`);
-    } catch (err) {
-      if (err instanceof AuthError) {
-        console.error('Authentification expirée, identifiants requis:', err.message);
-        defaultSession.clear();
-      } else {
-        console.error('Polling error:', err.message);
-      }
+  const sync = createSyncService({
+    store,
+    fetchSince: (id) => truthSocial.fetchSince(id),
+    fetchBefore: (id) => truthSocial.fetchBefore(id),
+    fetchLatest: () => truthSocial.fetchPosts(),
+    fetchStatus: (id) => truthSocial.fetchStatus(id),
+    runRules, runLlm, classifyLlmError,
+    threshold, llmAvailable, floorTimestamp, maxAttempts,
+  });
+
+  let backfillDone = false;
+  const guard = (fn, label) => async () => {
+    if (!defaultSession.isAuthenticated()) return;
+    try { await fn(); }
+    catch (err) {
+      if (err instanceof AuthError) { console.error('Authentification expirée, identifiants requis:', err.message); defaultSession.clear(); }
+      else console.error(`${label} error:`, err.message);
     }
   };
-  const app = createApp({ onAuthenticated: poll });
-  const server = app.listen(port, () => {
-    console.log(`Serveur démarré sur http://localhost:${port}`);
-  });
-  poll();
-  setInterval(poll, interval);
+
+  const pollNewest = guard(async () => {
+    const r = await sync.pollNewest();
+    console.log(`${r.ingested} nouveau(x) post(s) à ${new Date().toISOString()} (total ${store.count()})`);
+  }, 'poll');
+  const backfill = guard(async () => {
+    if (backfillDone) return;
+    const r = await sync.backfillOlder();
+    if (r && r.done) { backfillDone = true; console.log(`Backfill terminé (total ${store.count()})`); }
+  }, 'backfill');
+  const reanalyze = guard(() => sync.reanalyzeIncomplete(), 'reanalyze');
+
+  let repairDone = false;
+  const repair = guard(async () => {
+    if (repairDone) return;
+    const r = await sync.repairEmpty();
+    if (r && r.remaining === 0) { repairDone = true; console.log('Repair des textes vides terminé'); }
+  }, 'repair');
+
+  const app = createApp({ onAuthenticated: pollNewest, getBackfilling: () => !backfillDone });
+  const server = app.listen(port, () => console.log(`Serveur démarré sur http://localhost:${port}`));
+
+  pollNewest();
+  setInterval(pollNewest, Number(process.env.POLL_INTERVAL_MS || 90000));
+  setInterval(backfill, Number(process.env.BACKFILL_INTERVAL_MS || 5000));
+  setInterval(reanalyze, Number(process.env.REANALYZE_INTERVAL_MS || 3600000));
+  setInterval(repair, Number(process.env.REPAIR_INTERVAL_MS || 5000));
   return server;
 }
 

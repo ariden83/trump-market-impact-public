@@ -1,17 +1,15 @@
+process.env.POSTS_DB = ':memory:';
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { analyzePosts } = require('../src/app');
-const { clearCache } = require('../src/api/impactEngine');
+const app = require('../src/app');
 
-test('analyzePosts attaches an impact result to each post', async () => {
-  clearCache();
-  const posts = [
-    { id: '1', text: 'Tariffs on China incoming', date: '2026-05-30', timestamp: 2, source: 'truth_social', url: 'u', author: 'x' },
-    { id: '2', text: 'Thank you Ohio', date: '2026-05-30', timestamp: 1, source: 'truth_social', url: 'u', author: 'x' },
-  ];
-  const classify = async () => ({ es: { direction: 'bearish', magnitude: 3, confidence: 0.9, rationale: 'llm' } });
-  const analyzed = await analyzePosts(posts, { classify, threshold: 2 });
-  assert.strictEqual(analyzed.length, 2);
-  assert.ok(analyzed[0].impact);
-  assert.strictEqual(analyzed[0].impact.postId, '1');
+test('getPosts reads recent posts (with displayed impact) from the store', async () => {
+  const s = app.getStore();
+  s.upsertPost({ id: '1', text: 'Tariffs on China', date: '2026-05-30', timestamp: 2, source: 'truth_social', url: 'u', author: 'x' });
+  s.saveRulesImpact('1', { postId: '1', themes: ['tariffs_china'], materiality: 3, engine: 'rules', perAsset: {} }, 'done');
+  s.saveLlmImpact('1', null, 'skipped', 0);
+  const posts = await app.getPosts({ limit: 10 });
+  assert.strictEqual(posts.length, 1);
+  assert.strictEqual(posts[0].id, '1');
+  assert.strictEqual(posts[0].impact.engine, 'rules');
 });
