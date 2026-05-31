@@ -77,3 +77,15 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 24px; 
 [hidden] { display: none !important; }
 .sync-status { font-size: 0.7em; color: #888; font-weight: normal; }
 #scroll-sentinel { height: 1px; }
+.chart-panel { margin: 1rem 0; padding: 1rem; background: #1a1d26; border: 1px solid #2c3140; border-radius: 8px; }
+.chart-controls { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
+.chart-controls #chart-title { font-weight: 600; flex: 1; }
+.chart-controls select { background: #0f1115; color: #e6e6e6; border: 1px solid #2c3140; border-radius: 4px; padding: 2px 6px; }
+#chart-back { background: #0f1115; color: #e6e6e6; border: 1px solid #2c3140; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+.charts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 1rem; }
+.charts-grid.focused { grid-template-columns: 1fr; }
+.chart-card { background: #14171f; border: 1px solid #2c3140; border-radius: 6px; padding: 0.5rem; cursor: pointer; }
+.charts-grid.focused .chart-card { cursor: default; }
+.chart-card-title { font-size: 13px; color: #9fb3c8; margin-bottom: 0.25rem; }
+.chart-canvas-wrap { position: relative; height: 200px; }
+.charts-grid.focused .chart-canvas-wrap { height: 440px; }

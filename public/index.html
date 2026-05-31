@@ -23,6 +23,21 @@
   </section>
   <main id="dashboard" hidden>
     <section id="assets" class="asset-grid"></section>
+    <section id="chart-panel" class="chart-panel">
+      <div class="chart-controls">
+        <button id="chart-back" type="button" hidden>← Tous les actifs</button>
+        <span id="chart-title">Graphiques par actif</span>
+        <label>Période
+          <select id="chart-period">
+            <option value="1mo">1 mois</option>
+            <option value="6mo">6 mois</option>
+            <option value="1y" selected>1 an</option>
+            <option value="2y">2 ans</option>
+          </select>
+        </label>
+      </div>
+      <div id="charts" class="charts-grid"></div>
+    </section>
     <section class="feed">
       <h2>Fil Trump <span id="sync-status" class="sync-status"></span></h2>
       <div id="posts"></div>
