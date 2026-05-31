@@ -3,8 +3,8 @@ body { font-family: system-ui, sans-serif; margin: 0; background: #0f1115; color
 header { padding: 16px 24px; border-bottom: 1px solid #232733; }
 header h1 { margin: 0 0 4px; font-size: 20px; }
 .disclaimer { margin: 0; color: #f0a500; font-size: 12px; }
-main { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 24px; }
-.asset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; align-content: start; }
+main { display: flex; flex-direction: column; gap: 24px; padding: 24px; }
+.asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-content: start; }
 .asset-card { background: #1a1d24; border: 1px solid #232733; border-radius: 8px; padding: 12px; }
 .asset-card.up { border-left: 3px solid #2ecc71; }
 .asset-card.down { border-left: 3px solid #e74c3c; }
@@ -79,13 +79,14 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 24px; 
 #scroll-sentinel { height: 1px; }
 .chart-panel { margin: 1rem 0; padding: 1rem; background: #1a1d26; border: 1px solid #2c3140; border-radius: 8px; }
 .chart-controls { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
-.chart-controls #chart-title { font-weight: 600; flex: 1; }
+.chart-controls #chart-title { font-weight: 600; }
+.chart-hint { flex: 1; font-size: 11px; color: #6b7280; }
 .chart-controls select { background: #0f1115; color: #e6e6e6; border: 1px solid #2c3140; border-radius: 4px; padding: 2px 6px; }
 #chart-back { background: #0f1115; color: #e6e6e6; border: 1px solid #2c3140; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
-.charts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 1rem; }
+.charts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 1rem; }
 .charts-grid.focused { grid-template-columns: 1fr; }
-.chart-card { background: #14171f; border: 1px solid #2c3140; border-radius: 6px; padding: 0.5rem; cursor: pointer; }
+.chart-card { background: #14171f; border: 1px solid #2c3140; border-radius: 6px; padding: 0.75rem; cursor: pointer; }
 .charts-grid.focused .chart-card { cursor: default; }
-.chart-card-title { font-size: 13px; color: #9fb3c8; margin-bottom: 0.25rem; }
-.chart-canvas-wrap { position: relative; height: 200px; }
-.charts-grid.focused .chart-canvas-wrap { height: 440px; }
+.chart-card-title { font-size: 14px; color: #9fb3c8; margin-bottom: 0.4rem; }
+.chart-canvas-wrap { position: relative; height: 340px; }
+.charts-grid.focused .chart-canvas-wrap { height: 70vh; }

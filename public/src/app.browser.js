@@ -132,7 +132,7 @@ function buildChart(canvas, history, markers) {
     markerDataset('Haussier', history, markers, 'bullish'),
     markerDataset('Baissier', history, markers, 'bearish'),
   ];
-  return new Chart(canvas.getContext('2d'), {
+  const chart = new Chart(canvas.getContext('2d'), {
     data: { datasets },
     options: {
       responsive: true,
@@ -153,9 +153,20 @@ function buildChart(canvas, history, markers) {
             },
           },
         },
+        zoom: {
+          zoom: {
+            drag: { enabled: true, backgroundColor: 'rgba(59,130,246,0.25)' }, // glisser pour zoomer
+            wheel: { enabled: true, modifierKey: 'ctrl' },                      // ctrl + molette
+            pinch: { enabled: true },                                          // pincer (tactile)
+            mode: 'x',
+          },
+          pan: { enabled: true, mode: 'x', modifierKey: 'shift' },             // shift + glisser pour déplacer
+        },
       },
     },
   });
+  canvas.ondblclick = () => chart.resetZoom();
+  return chart;
 }
 
 async function loadAssetChartData(key, period) {

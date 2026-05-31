@@ -6,6 +6,7 @@
   <title>Trump Market Impact</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.2.0/dist/chartjs-plugin-zoom.min.js"></script>
 </head>
 <body>
   <header>
@@ -27,6 +28,7 @@
       <div class="chart-controls">
         <button id="chart-back" type="button" hidden>← Tous les actifs</button>
         <span id="chart-title">Graphiques par actif</span>
+        <span class="chart-hint">glisser pour zoomer · ctrl+molette · double-clic pour réinitialiser</span>
         <label>Période
           <select id="chart-period">
             <option value="1mo">1 mois</option>
