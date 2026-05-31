@@ -189,22 +189,27 @@ function start() {
     }
   };
 
+  // Poll for NEW posts only (since_id). Stay quiet when there is nothing new.
   const pollNewest = guard(async () => {
     const r = await sync.pollNewest();
-    console.log(`${r.ingested} nouveau(x) post(s) à ${new Date().toISOString()} (total ${store.count()})`);
+    if (r.ingested > 0) console.log(`${r.ingested} nouveau(x) post(s) à ${new Date().toISOString()} (total ${store.count()})`);
   }, 'poll');
+
+  // Backfill older posts until the 2-year floor, then STOP the timer for good
+  // (no more polling of the history once it's complete).
+  let backfillTimer;
   const backfill = guard(async () => {
-    if (backfillDone) return;
     const r = await sync.backfillOlder();
-    if (r && r.done) { backfillDone = true; console.log(`Backfill terminé (total ${store.count()})`); }
+    if (r && r.done) { backfillDone = true; clearInterval(backfillTimer); console.log(`Backfill terminé (total ${store.count()})`); }
   }, 'backfill');
+
   const reanalyze = guard(() => sync.reanalyzeIncomplete(), 'reanalyze');
 
-  let repairDone = false;
+  // One-shot repair of empty/link/media text; stop the timer once drained.
+  let repairTimer;
   const repair = guard(async () => {
-    if (repairDone) return;
     const r = await sync.repairEmpty();
-    if (r && r.remaining === 0) { repairDone = true; console.log('Repair des textes vides terminé'); }
+    if (r && r.remaining === 0) { clearInterval(repairTimer); console.log('Repair des textes vides terminé'); }
   }, 'repair');
 
   const app = createApp({ onAuthenticated: pollNewest, getBackfilling: () => !backfillDone });
@@ -212,9 +217,9 @@ function start() {
 
   pollNewest();
   setInterval(pollNewest, Number(process.env.POLL_INTERVAL_MS || 90000));
-  setInterval(backfill, Number(process.env.BACKFILL_INTERVAL_MS || 5000));
+  backfillTimer = setInterval(backfill, Number(process.env.BACKFILL_INTERVAL_MS || 5000));
   setInterval(reanalyze, Number(process.env.REANALYZE_INTERVAL_MS || 3600000));
-  setInterval(repair, Number(process.env.REPAIR_INTERVAL_MS || 5000));
+  repairTimer = setInterval(repair, Number(process.env.REPAIR_INTERVAL_MS || 5000));
   return server;
 }
 
