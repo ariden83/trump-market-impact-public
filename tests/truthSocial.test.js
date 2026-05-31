@@ -1,6 +1,18 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { normalizeStatus, fetchPosts } = require('../src/sources/truthSocial');
+const { normalizeStatus, fetchPosts, resolvePython } = require('../src/sources/truthSocial');
+const { AuthError } = require('../src/auth/errors');
+
+test('resolvePython prefers an explicit PYTHON_BIN over auto-detection', () => {
+  const prev = process.env.PYTHON_BIN;
+  process.env.PYTHON_BIN = '/custom/bin/python';
+  try {
+    assert.strictEqual(resolvePython(), '/custom/bin/python');
+  } finally {
+    if (prev === undefined) delete process.env.PYTHON_BIN;
+    else process.env.PYTHON_BIN = prev;
+  }
+});
 
 test('normalizeStatus maps a raw Truth Social status to a normalized post', () => {
   const raw = {
@@ -19,25 +31,31 @@ test('normalizeStatus maps a raw Truth Social status to a normalized post', () =
   assert.strictEqual(post.author, 'realDonaldTrump');
 });
 
-test('fetchPosts falls back to fixtures when the raw fetch throws', async () => {
-  const failingFetch = async () => { throw new Error('cloudflare blocked'); };
-  const posts = await fetchPosts({ rawFetch: failingFetch });
-  assert.ok(posts.length > 0);            // fixtures loaded
-  assert.strictEqual(posts[0].source, 'truth_social');
-});
-
 test('fetchPosts normalizes raw statuses from the injected fetch', async () => {
-  const rawFetch = async () => ([
-    { id: '200', created_at: '2026-05-30T08:00:00Z', content: 'Drill baby drill', url: 'u', account: { username: 'realDonaldTrump' } },
-  ]);
-  const posts = await fetchPosts({ rawFetch });
+  const rawFetch = async (token) => {
+    assert.strictEqual(token, 'tok');
+    return [
+      { id: '200', created_at: '2026-05-30T08:00:00Z', content: 'Drill baby drill', url: 'u', account: { username: 'realDonaldTrump' } },
+    ];
+  };
+  const posts = await fetchPosts({ token: 'tok', rawFetch });
   assert.strictEqual(posts.length, 1);
   assert.strictEqual(posts[0].text, 'Drill baby drill');
 });
 
-test('fetchPosts falls back to fixtures when the raw fetch returns an empty array', async () => {
-  const emptyFetch = async () => [];
-  const posts = await fetchPosts({ rawFetch: emptyFetch });
-  assert.ok(posts.length > 0);
-  assert.strictEqual(posts[0].source, 'truth_social');
+test('fetchPosts throws AuthError when no token is available', async () => {
+  await assert.rejects(
+    () => fetchPosts({ token: null, rawFetch: async () => [] }),
+    AuthError,
+  );
+});
+
+test('fetchPosts propagates AuthError from the raw fetch (no fixtures)', async () => {
+  const rawFetch = async () => { throw new AuthError('token expired'); };
+  await assert.rejects(() => fetchPosts({ token: 'tok', rawFetch }), AuthError);
+});
+
+test('fetchPosts propagates a generic error (no fixtures fallback)', async () => {
+  const rawFetch = async () => { throw new Error('cloudflare blocked'); };
+  await assert.rejects(() => fetchPosts({ token: 'tok', rawFetch }), /cloudflare blocked/);
 });

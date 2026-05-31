@@ -13,6 +13,33 @@ async function get(app, urlPath) {
   }
 }
 
+async function post(app, urlPath, payload) {
+  const server = app.listen(0);
+  const { port } = server.address();
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}${urlPath}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+    });
+    return { status: res.status, body: await res.json() };
+  } finally {
+    server.close();
+  }
+}
+
+function fakeSession(initial = false) {
+  let token = initial ? 'tok' : null;
+  let username = initial ? 'user' : null;
+  return {
+    set: (t, u) => { token = t; username = u; },
+    clear: () => { token = null; username = null; },
+    isAuthenticated: () => Boolean(token),
+    getToken: () => token,
+    getUsername: () => username,
+  };
+}
+
 test('GET /api/assets returns an array', async () => {
   const app = createApp({ service: { getAssets: async () => [{ key: 'es', currentPrice: { price: 5000 } }] } });
   const { status, body } = await get(app, '/api/assets');
@@ -22,7 +49,7 @@ test('GET /api/assets returns an array', async () => {
 });
 
 test('GET /api/posts returns analyzed posts', async () => {
-  const app = createApp({ service: { getPosts: async () => [{ id: '1', text: 'hi', impact: { postId: '1' } }] } });
+  const app = createApp({ session: fakeSession(true), service: { getPosts: async () => [{ id: '1', text: 'hi', impact: { postId: '1' } }] } });
   const { status, body } = await get(app, '/api/posts');
   assert.strictEqual(status, 200);
   assert.strictEqual(body[0].impact.postId, '1');
@@ -36,16 +63,102 @@ test('GET /api/asset/:key/history passes through the period', async () => {
 });
 
 test('GET /api/impact/latest returns the first post impact', async () => {
-  const app = createApp({ service: { getPosts: async () => [{ id: '1', impact: { postId: '1' } }] } });
+  const app = createApp({ session: fakeSession(true), service: { getPosts: async () => [{ id: '1', impact: { postId: '1' } }] } });
   const { status, body } = await get(app, '/api/impact/latest');
   assert.strictEqual(status, 200);
   assert.strictEqual(body.postId, '1');
 });
 
 test('GET /api/impact/latest returns null when there are no posts', async () => {
-  const app = createApp({ service: { getPosts: async () => [] } });
+  const app = createApp({ session: fakeSession(true), service: { getPosts: async () => [] } });
   const { body } = await get(app, '/api/impact/latest');
   assert.strictEqual(body, null);
+});
+
+test('POST /api/auth/login stores the session on success', async () => {
+  const session = fakeSession(false);
+  const auth = { login: async (u, p) => 'tok-xyz' };
+  const app = createApp({ session, auth });
+  const { status, body } = await post(app, '/api/auth/login', { username: 'u', password: 'p' });
+  assert.strictEqual(status, 200);
+  assert.strictEqual(body.authenticated, true);
+  assert.strictEqual(body.username, 'u');
+  assert.strictEqual(session.isAuthenticated(), true);
+});
+
+test('POST /api/auth/login returns 401 on bad credentials', async () => {
+  const session = fakeSession(false);
+  const auth = { login: async () => { throw new Error('bad creds'); } };
+  const app = createApp({ session, auth });
+  const { status, body } = await post(app, '/api/auth/login', { username: 'u', password: 'x' });
+  assert.strictEqual(status, 401);
+  assert.strictEqual(body.authenticated, false);
+  assert.strictEqual(session.isAuthenticated(), false);
+});
+
+test('POST /api/auth/login returns 400 when fields are missing', async () => {
+  const app = createApp({ session: fakeSession(false), auth: { login: async () => 'tok' } });
+  const { status } = await post(app, '/api/auth/login', { username: 'u' });
+  assert.strictEqual(status, 400);
+});
+
+test('GET /api/auth/status reflects the session', async () => {
+  const app = createApp({ session: fakeSession(true) });
+  const { body } = await get(app, '/api/auth/status');
+  assert.strictEqual(body.authenticated, true);
+  assert.strictEqual(body.username, 'user');
+});
+
+test('GET /api/posts returns 409 when not authenticated', async () => {
+  const app = createApp({ session: fakeSession(false), service: { getPosts: async () => [] } });
+  const { status, body } = await get(app, '/api/posts');
+  assert.strictEqual(status, 409);
+  assert.strictEqual(body.error, 'auth_required');
+});
+
+test('GET /api/posts returns posts when authenticated', async () => {
+  const app = createApp({
+    session: fakeSession(true),
+    service: { getPosts: async () => [{ id: '1', impact: { postId: '1' } }] },
+  });
+  const { status, body } = await get(app, '/api/posts');
+  assert.strictEqual(status, 200);
+  assert.strictEqual(body[0].impact.postId, '1');
+});
+
+test('POST /api/auth/logout clears the session', async () => {
+  const session = fakeSession(true);
+  const app = createApp({ session });
+  const { status, body } = await post(app, '/api/auth/logout', {});
+  assert.strictEqual(status, 200);
+  assert.strictEqual(body.authenticated, false);
+  assert.strictEqual(session.isAuthenticated(), false);
+});
+
+test('POST /api/auth/login triggers onAuthenticated', async () => {
+  let called = false;
+  const app = createApp({
+    session: fakeSession(false),
+    auth: { login: async () => 'tok' },
+    onAuthenticated: async () => { called = true; },
+  });
+  await post(app, '/api/auth/login', { username: 'u', password: 'p' });
+  // onAuthenticated is fire-and-forget; give the microtask queue a tick.
+  await new Promise((r) => setTimeout(r, 10));
+  assert.strictEqual(called, true);
+});
+
+test('GET /api/posts clears session and returns 409 when the service throws AuthError', async () => {
+  const { AuthError } = require('../src/auth/errors');
+  const session = fakeSession(true);
+  const app = createApp({
+    session,
+    service: { getPosts: async () => { throw new AuthError('token expired'); } },
+  });
+  const { status, body } = await get(app, '/api/posts');
+  assert.strictEqual(status, 409);
+  assert.strictEqual(body.error, 'auth_required');
+  assert.strictEqual(session.isAuthenticated(), false);
 });
 
 test('an API route returns 500 JSON when the service throws', async () => {

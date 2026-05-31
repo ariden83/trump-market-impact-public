@@ -15,14 +15,21 @@ un moteur hybride règles + LLM (Claude).
 
 ## Prérequis
 - Node.js 18+ (utilise `fetch` et `node --test`)
-- Python 3 + `truthbrush` (`pip install -r requirements.txt`)
-- Un compte Truth Social et une clé API Anthropic
+- Python 3 (les dépendances, dont `truthbrush`, sont installées automatiquement dans un venv local par `make run`)
+- Un compte Truth Social (les identifiants se saisissent dans le formulaire de l'app) et une clé API Anthropic
 
 ## Installation
+Une seule commande : `make run` installe ce qui manque (deps Node + venv Python) puis démarre le serveur. Il reste juste à renseigner la clé API :
 ```bash
-make install            # npm install + pip install -r requirements.txt
-cp .env.example .env     # puis renseigner les identifiants
+cp .env.example .env     # renseigner ANTHROPIC_API_KEY (les identifiants Truth
+                         # Social se saisissent dans le formulaire de l'app)
+make run
 ```
+
+## Connexion
+Au premier chargement, l'app affiche un formulaire Truth Social. Les identifiants
+sont validés par un login réel ; seul le **token** est gardé en mémoire (jamais le
+mot de passe, rien sur disque). Au redémarrage du serveur, il faut se reconnecter.
 
 ## Démarrage
 Via le Makefile (recommandé) :
@@ -43,7 +50,7 @@ npm test     # node --test
 ```
 
 ## Mode dégradé
-- Sans identifiants Truth Social / si Cloudflare bloque → posts de fixture (`src/seeds/sample-posts.json`)
+- Sans connexion Truth Social → aucun post récupéré (l'app attend un login via le formulaire)
 - Sans clé Anthropic / LLM en échec → moteur de règles seul
 - Un actif Yahoo en échec → les autres s'affichent quand même
 

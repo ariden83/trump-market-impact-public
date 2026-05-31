@@ -1,6 +1,7 @@
 // src/sources/index.js
 const truthSocial = require('./truthSocial');
 const twitter = require('./twitter');
+const { AuthError } = require('../auth/errors');
 
 function normalizeForDedup(text) {
   return (text || '')
@@ -29,8 +30,9 @@ async function collectPosts({ adapters = defaultAdapters() } = {}) {
     try {
       posts = await adapter();
     } catch (err) {
+      if (err instanceof AuthError) throw err; // let the polling loop purge the session
       console.error('Source adapter failed:', err.message);
-      continue; // isolate failure
+      continue; // isolate non-auth failures
     }
     for (const post of posts) {
       const idKey = `${post.source}:${post.id}`;

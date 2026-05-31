@@ -12,7 +12,16 @@
     <h1>Trump Market Impact</h1>
     <p class="disclaimer">⚠️ Projet expérimental — pas un conseil financier.</p>
   </header>
-  <main>
+  <section id="login" class="login" hidden>
+    <h2>Connexion Truth Social</h2>
+    <form id="login-form" autocomplete="on">
+      <input id="login-username" type="text" placeholder="Nom d'utilisateur" autocomplete="username" required />
+      <input id="login-password" type="password" placeholder="Mot de passe" autocomplete="current-password" required />
+      <button type="submit">Se connecter</button>
+    </form>
+    <p id="login-error" class="login-error"></p>
+  </section>
+  <main id="dashboard" hidden>
     <section id="assets" class="asset-grid"></section>
     <section class="feed">
       <h2>Fil Trump</h2>
