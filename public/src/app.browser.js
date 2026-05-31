@@ -405,4 +405,9 @@ document.getElementById('assets').addEventListener('click', (e) => {
   renderCharts();
 });
 
+document.getElementById('chart-export').addEventListener('click', () => {
+  const period = document.getElementById('chart-period').value;
+  window.location.href = `/api/export?period=${encodeURIComponent(period)}`;
+});
+
 checkAuth();

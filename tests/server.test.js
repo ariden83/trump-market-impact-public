@@ -13,6 +13,17 @@ async function get(app, urlPath) {
   }
 }
 
+async function getText(app, urlPath) {
+  const server = app.listen(0);
+  const { port } = server.address();
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}${urlPath}`);
+    return { status: res.status, body: await res.text(), contentType: res.headers.get('content-type') };
+  } finally {
+    server.close();
+  }
+}
+
 async function post(app, urlPath, payload) {
   const server = app.listen(0);
   const { port } = server.address();
@@ -244,4 +255,27 @@ test('GET /api/asset/:key/impacts is gated when unauthenticated', async () => {
   const app = createApp({ session: fakeSession(false), service: {} });
   const { status } = await get(app, '/api/asset/es/impacts');
   assert.strictEqual(status, 409);
+});
+
+test('GET /api/export is gated when unauthenticated', async () => {
+  const app = createApp({ session: fakeSession(false), service: {} });
+  const { status } = await get(app, '/api/export');
+  assert.strictEqual(status, 409);
+});
+
+test('GET /api/export returns markdown with per-asset markers', async () => {
+  const post = { date: '2026-05-20', timestamp: 1747699200000, text: 'Tariffs', impact: { perAsset: { brent: { direction: 'bearish', magnitude: 2, confidence: 0.8, rationale: 'r' } } } };
+  const app = createApp({
+    session: fakeSession(true),
+    service: {
+      getStore: () => ({ getByTimeRange: () => [post] }),
+      getAssetHistory: async () => ({ history: [{ timestamp: Math.floor(1747699200000 / 1000), close: 80 }] }),
+    },
+  });
+  const { status, body, contentType } = await getText(app, '/api/export?period=1y');
+  assert.strictEqual(status, 200);
+  assert.match(contentType, /text\/markdown/);
+  assert.match(body, /## Brent \(1 posts\)/);
+  assert.match(body, /bearish/);
+  assert.match(body, /\| 80 \|/);
 });

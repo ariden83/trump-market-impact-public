@@ -11,6 +11,8 @@ const truthSocial = require('./src/sources/truthSocial');
 const { createSyncService } = require('./src/sync/syncService');
 const { runRules, runLlm } = require('./src/api/impactEngine');
 const { classifyLlmError } = require('./src/llm/llmErrors');
+const assetsConfig = require('./src/config/assets');
+const { buildMarkdown, priceAt } = require('./src/export/exportMarkdown');
 
 // createApp accepts an injectable service for testing.
 function createApp({
@@ -151,6 +153,38 @@ function createApp({
     } catch (err) {
       console.error(err);
       res.status(500).json({ error: 'impacts failed' });
+    }
+  });
+
+  app.get('/api/export', async (req, res) => {
+    if (!session.isAuthenticated()) return res.status(409).json({ error: 'auth_required' });
+    try {
+      const period = req.query.period || '1y';
+      const days = { '1mo': 31, '6mo': 183, '1y': 366, '2y': 731 }[period] || 366;
+      const to = Date.now();
+      const from = to - days * 86400000;
+      const posts = service.getStore().getByTimeRange(from, to);
+      const sections = [];
+      for (const asset of assetsConfig) {
+        let history = [];
+        try { const d = await service.getAssetHistory(asset.key, period); history = (d && d.history) || []; }
+        catch (err) { console.error('export history failed', asset.key, err.message); }
+        const markers = [];
+        for (const p of posts) {
+          const a = p.impact && p.impact.perAsset && p.impact.perAsset[asset.key];
+          if (a && a.direction && a.direction !== 'neutral') {
+            markers.push({ date: p.date, direction: a.direction, magnitude: a.magnitude, price: priceAt(history, p.timestamp), text: p.text });
+          }
+        }
+        sections.push({ label: asset.label, markers });
+      }
+      const md = buildMarkdown({ period, generatedAt: new Date().toISOString().slice(0, 10), sections });
+      res.set('Content-Type', 'text/markdown; charset=utf-8');
+      res.set('Content-Disposition', `attachment; filename="trump-market-impact-${period}.md"`);
+      res.send(md);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'export failed' });
     }
   });
 
