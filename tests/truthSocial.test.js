@@ -59,3 +59,47 @@ test('fetchPosts propagates a generic error (no fixtures fallback)', async () =>
   const rawFetch = async () => { throw new Error('cloudflare blocked'); };
   await assert.rejects(() => fetchPosts({ token: 'tok', rawFetch }), /cloudflare blocked/);
 });
+
+const { fetchSince, fetchBefore } = require('../src/sources/truthSocial');
+
+test('fetchSince passes the --since flag and normalizes', async () => {
+  const rawFetch = async (token, args) => {
+    assert.strictEqual(token, 'tok');
+    assert.deepStrictEqual(args, ['--since', '500']);
+    return [{ id: '501', created_at: '2026-05-30T08:00:00Z', content: 'newer', url: 'u', account: { username: 'realDonaldTrump' } }];
+  };
+  const posts = await fetchSince('500', { token: 'tok', rawFetch });
+  assert.strictEqual(posts.length, 1);
+  assert.strictEqual(posts[0].text, 'newer');
+});
+
+test('fetchBefore passes the --before flag and normalizes', async () => {
+  const rawFetch = async (token, args) => {
+    assert.deepStrictEqual(args, ['--before', '100']);
+    return [{ id: '99', created_at: '2026-05-29T08:00:00Z', content: 'older', url: 'u', account: { username: 'realDonaldTrump' } }];
+  };
+  const posts = await fetchBefore('100', { token: 'tok', rawFetch });
+  assert.strictEqual(posts[0].text, 'older');
+});
+
+test('fetchSince throws AuthError without a token', async () => {
+  const { AuthError } = require('../src/auth/errors');
+  await assert.rejects(() => fetchSince('1', { token: null, rawFetch: async () => [] }), AuthError);
+});
+
+const { fetchStatus } = require('../src/sources/truthSocial');
+
+test('fetchStatus fetches one status by id and normalizes it', async () => {
+  const rawFetch = async (token, id) => {
+    assert.strictEqual(id, '777');
+    return [{ id: '777', created_at: '2026-05-30T08:00:00Z', content: 'repaired text', url: 'u', account: { username: 'realDonaldTrump' } }];
+  };
+  const p = await fetchStatus('777', { token: 'tok', rawFetch });
+  assert.strictEqual(p.id, '777');
+  assert.strictEqual(p.text, 'repaired text');
+});
+
+test('fetchStatus returns null on empty result', async () => {
+  const p = await fetchStatus('1', { token: 'tok', rawFetch: async () => [] });
+  assert.strictEqual(p, null);
+});

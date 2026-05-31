@@ -25,10 +25,10 @@ function normalizeStatus(raw) {
 }
 
 // Default raw fetch: spawn the Python `fetch` subcommand with the token in env.
-async function pythonRawFetch(token) {
+async function pythonRawFetch(token, extraArgs = []) {
   const account = process.env.TRUTH_ACCOUNT || 'realDonaldTrump';
   try {
-    const { stdout } = await runPython(['fetch', account], { TRUTHSOCIAL_TOKEN: token });
+    const { stdout } = await runPython(['fetch', account, ...extraArgs], { TRUTHSOCIAL_TOKEN: token });
     return JSON.parse(stdout);
   } catch (err) {
     if (err.code === 2) {
@@ -50,4 +50,36 @@ async function fetchPosts({ token = session.getToken(), rawFetch = pythonRawFetc
   return raw.map(normalizeStatus);
 }
 
-module.exports = { normalizeStatus, fetchPosts, stripHtml, resolvePython };
+async function fetchSince(sinceId, { token = session.getToken(), rawFetch = pythonRawFetch } = {}) {
+  if (!token) throw new AuthError('not authenticated');
+  const raw = await rawFetch(token, ['--since', String(sinceId)]);
+  if (!Array.isArray(raw)) throw new Error('truthFetcher returned a non-array');
+  return raw.map(normalizeStatus);
+}
+
+async function fetchBefore(beforeId, { token = session.getToken(), rawFetch = pythonRawFetch } = {}) {
+  if (!token) throw new AuthError('not authenticated');
+  const raw = await rawFetch(token, ['--before', String(beforeId)]);
+  if (!Array.isArray(raw)) throw new Error('truthFetcher returned a non-array');
+  return raw.map(normalizeStatus);
+}
+
+async function pythonRawStatus(token, id) {
+  try {
+    const { stdout } = await runPython(['status', String(id)], { TRUTHSOCIAL_TOKEN: token });
+    return JSON.parse(stdout);
+  } catch (err) {
+    if (err.code === 2) throw new AuthError(err.stderr ? err.stderr.trim() : 'authentication failed');
+    if (err instanceof SyntaxError) throw new Error('Could not parse truthFetcher output');
+    throw new Error(err.stderr ? err.stderr.trim() : err.message);
+  }
+}
+
+async function fetchStatus(id, { token = session.getToken(), rawFetch = pythonRawStatus } = {}) {
+  if (!token) throw new AuthError('not authenticated');
+  const raw = await rawFetch(token, id);
+  if (!Array.isArray(raw) || !raw.length) return null;
+  return normalizeStatus(raw[0]);
+}
+
+module.exports = { normalizeStatus, fetchPosts, fetchSince, fetchBefore, fetchStatus, stripHtml, resolvePython };

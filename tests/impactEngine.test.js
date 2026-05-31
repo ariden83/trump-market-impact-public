@@ -1,53 +1,26 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { analyzePost, clearCache } = require('../src/api/impactEngine');
+const { runRules, runLlm } = require('../src/api/impactEngine');
 
-test('low-materiality posts stay on the rules engine (no LLM call)', async () => {
-  clearCache();
-  let llmCalls = 0;
-  const classify = async () => { llmCalls++; return {}; };
-  const post = { id: 'a1', text: 'Thank you to the great state of Ohio!' };
-  const result = await analyzePost(post, { classify, threshold: 2 });
+test('runRules returns a deterministic rules impact', () => {
+  const post = { id: 'r1', text: 'Huge new tariffs on China starting Monday' };
+  const result = runRules(post);
   assert.strictEqual(result.engine, 'rules');
-  assert.strictEqual(llmCalls, 0);
+  assert.strictEqual(result.postId, 'r1');
+  assert.ok(result.materiality > 0);
+  assert.ok(result.perAsset);
 });
 
-test('material posts use the LLM per-asset map but keep rules themes', async () => {
-  clearCache();
+test('runLlm keeps rules themes but uses the injected classify per-asset map', async () => {
+  const post = { id: 'r2', text: 'Huge new tariffs on China starting Monday' };
   const classify = async () => ({ es: { direction: 'bearish', magnitude: 3, confidence: 0.9, rationale: 'llm' } });
-  const post = { id: 'a2', text: 'Huge new tariffs on China starting Monday' };
-  const result = await analyzePost(post, { classify, threshold: 2 });
+  const result = await runLlm(post, { classify });
   assert.strictEqual(result.engine, 'llm');
   assert.ok(result.themes.includes('tariffs_china'));
   assert.strictEqual(result.perAsset.es.rationale, 'llm');
 });
 
-test('LLM failure falls back to rules', async () => {
-  clearCache();
+test('runLlm propagates classify errors', async () => {
   const classify = async () => { throw new Error('api down'); };
-  const post = { id: 'a3', text: 'Tariffs on China incoming' };
-  const result = await analyzePost(post, { classify, threshold: 2 });
-  assert.strictEqual(result.engine, 'rules');
-});
-
-test('results are cached by post id (analyzed once)', async () => {
-  clearCache();
-  let llmCalls = 0;
-  const classify = async () => { llmCalls++; return {}; };
-  const post = { id: 'a4', text: 'Tariffs on China incoming' };
-  await analyzePost(post, { classify, threshold: 2 });
-  await analyzePost(post, { classify, threshold: 2 });
-  assert.strictEqual(llmCalls, 1);
-  const first = await analyzePost(post, { classify, threshold: 2 });
-  assert.strictEqual(first.engine, 'llm'); // the cached result is the LLM result
-});
-
-test('LLM-failure results are not cached and are retried next cycle', async () => {
-  clearCache();
-  let llmCalls = 0;
-  const classify = async () => { llmCalls++; throw new Error('api down'); };
-  const post = { id: 'a5', text: 'Tariffs on China incoming' };
-  await analyzePost(post, { classify, threshold: 2 });
-  await analyzePost(post, { classify, threshold: 2 });
-  assert.strictEqual(llmCalls, 2); // not cached -> retried
+  await assert.rejects(() => runLlm({ id: 'r3', text: 'Tariffs on China' }, { classify }), /api down/);
 });
