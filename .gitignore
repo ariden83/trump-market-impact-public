@@ -6,3 +6,4 @@ posts-data/
 logs/
 *.log
 __pycache__/
+.idea/
