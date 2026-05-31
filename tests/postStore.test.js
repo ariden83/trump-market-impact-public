@@ -104,3 +104,13 @@ test('summary reports total and time bounds', () => {
   assert.strictEqual(sum.oldestTimestamp, 100);
   assert.strictEqual(sum.newestTimestamp, 300);
 });
+
+test('getByTimeRange returns visible posts within [from,to] ascending', () => {
+  const s = freshStore();
+  s.upsertPost({ id: '1', text: 'old', date: '2026-05-01', timestamp: 1000, source: 'truth_social', url: 'u', author: 'x' });
+  s.upsertPost({ id: '2', text: 'mid', date: '2026-05-02', timestamp: 2000, source: 'truth_social', url: 'u', author: 'x' });
+  s.upsertPost({ id: '3', text: 'new', date: '2026-05-03', timestamp: 3000, source: 'truth_social', url: 'u', author: 'x' });
+  s.upsertPost({ id: '4', text: '[média sans texte]', date: '2026-05-02', timestamp: 2500, source: 'truth_social', url: 'u', author: 'x' });
+  const rows = s.getByTimeRange(1500, 3000);
+  assert.deepStrictEqual(rows.map((r) => r.id), ['2', '3']); // ascending; excludes out-of-range '1' and text-less '4'
+});

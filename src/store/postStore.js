@@ -61,6 +61,12 @@ function createPostStore(dbPath) {
     };
   }
 
+  function getByTimeRange(fromTs, toTs) {
+    return db.prepare(
+      "SELECT * FROM posts WHERE timestamp >= ? AND timestamp <= ? AND text IS NOT NULL AND text != '' AND text != ? ORDER BY timestamp ASC"
+    ).all(fromTs, toTs, MEDIA_SENTINEL).map(rowToPost);
+  }
+
   function getRecent(limit = 50, offset = 0) {
     return db.prepare(
       "SELECT * FROM posts WHERE text IS NOT NULL AND text != '' AND text != ? ORDER BY timestamp DESC LIMIT ? OFFSET ?"
@@ -127,7 +133,7 @@ function createPostStore(dbPath) {
 
   const api = {
     init, hasPost, upsertPost, saveRulesImpact, saveLlmImpact,
-    getRecent, count, countVisible, getNewestId, getOldestId, getOldestTimestamp, findIncomplete,
+    getRecent, getByTimeRange, count, countVisible, getNewestId, getOldestId, getOldestTimestamp, findIncomplete,
     findEmptyText, updateText, getAnalysis, summary,
   };
   return api;

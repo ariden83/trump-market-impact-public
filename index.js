@@ -128,6 +128,32 @@ function createApp({
     }
   });
 
+  app.get('/api/asset/:key/impacts', (req, res) => {
+    if (!session.isAuthenticated()) return res.status(409).json({ error: 'auth_required' });
+    try {
+      const key = req.params.key;
+      const period = req.query.period || '1y';
+      const days = { '1mo': 31, '6mo': 183, '1y': 366, '2y': 731 }[period] || 366;
+      const to = Date.now();
+      const from = to - days * 86400000;
+      const markers = [];
+      for (const p of service.getStore().getByTimeRange(from, to)) {
+        const a = p.impact && p.impact.perAsset && p.impact.perAsset[key];
+        if (a && a.direction && a.direction !== 'neutral') {
+          markers.push({
+            timestamp: p.timestamp, date: p.date,
+            direction: a.direction, magnitude: a.magnitude,
+            confidence: a.confidence, rationale: a.rationale, text: p.text,
+          });
+        }
+      }
+      res.json(markers);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'impacts failed' });
+    }
+  });
+
   app.get('*', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
   });

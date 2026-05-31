@@ -222,3 +222,26 @@ test('an API route returns 500 JSON when the service throws', async () => {
   assert.strictEqual(status, 500);
   assert.ok(body.error);
 });
+
+test('GET /api/asset/:key/impacts returns non-neutral markers for the asset', async () => {
+  const posts = [
+    { id: '1', text: 'Tariffs', date: '2026-05-02', timestamp: 2000, impact: { perAsset: { es: { direction: 'bearish', magnitude: 2, confidence: 0.8, rationale: 'r' }, gold: { direction: 'neutral', magnitude: 0, confidence: 0, rationale: '' } } } },
+    { id: '2', text: 'Nothing', date: '2026-05-02', timestamp: 2100, impact: { perAsset: { es: { direction: 'neutral', magnitude: 0, confidence: 0, rationale: '' } } } },
+  ];
+  const app = createApp({
+    session: fakeSession(true),
+    service: { getStore: () => ({ getByTimeRange: () => posts }) },
+  });
+  const { status, body } = await get(app, '/api/asset/es/impacts?period=1y');
+  assert.strictEqual(status, 200);
+  assert.strictEqual(body.length, 1);
+  assert.strictEqual(body[0].direction, 'bearish');
+  assert.strictEqual(body[0].magnitude, 2);
+  assert.strictEqual(body[0].text, 'Tariffs');
+});
+
+test('GET /api/asset/:key/impacts is gated when unauthenticated', async () => {
+  const app = createApp({ session: fakeSession(false), service: {} });
+  const { status } = await get(app, '/api/asset/es/impacts');
+  assert.strictEqual(status, 409);
+});
