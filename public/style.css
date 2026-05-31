@@ -21,3 +21,71 @@ main { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 24px; 
 .post .meta { font-size: 11px; color: #9aa0ab; margin-bottom: 6px; }
 .post .themes span { font-size: 10px; background: #232733; border-radius: 4px; padding: 2px 6px; margin-right: 4px; }
 .post .engine { float: right; text-transform: uppercase; font-size: 10px; }
+.login {
+  max-width: 320px;
+  margin: 4rem auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: center;
+}
+.login form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.login input,
+.login button {
+  padding: 0.6rem;
+  font-size: 1rem;
+}
+.login-error {
+  color: #c0392b;
+  min-height: 1.2em;
+}
+.analysis {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  width: min(560px, 92vw);
+  max-height: 60vh;
+  overflow: auto;
+  background: #1a1d26;
+  border: 1px solid #2c3140;
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  padding: 1rem 1rem 1.25rem;
+  z-index: 1000;
+}
+.analysis h3 { margin: 0 0 0.75rem; font-size: 15px; }
+.analysis-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: transparent;
+  border: none;
+  color: #aab;
+  font-size: 16px;
+  cursor: pointer;
+}
+.analysis-cols { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+.analysis-col { flex: 1; min-width: 220px; }
+.analysis-col h4 { margin: 0 0 0.5rem; font-size: 13px; color: #9fb3c8; }
+.analysis-row { margin: 0.4rem 0; }
+.analysis-head { font-weight: 600; }
+.analysis .rationale { font-size: 0.9em; color: #aab; }
+[hidden] { display: none !important; }
+.sync-status { font-size: 0.7em; color: #888; font-weight: normal; }
+#scroll-sentinel { height: 1px; }
+.chart-panel { margin: 1rem 0; padding: 1rem; background: #1a1d26; border: 1px solid #2c3140; border-radius: 8px; }
+.chart-controls { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
+.chart-controls #chart-title { font-weight: 600; flex: 1; }
+.chart-controls select { background: #0f1115; color: #e6e6e6; border: 1px solid #2c3140; border-radius: 4px; padding: 2px 6px; }
+#chart-back { background: #0f1115; color: #e6e6e6; border: 1px solid #2c3140; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+.charts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 1rem; }
+.charts-grid.focused { grid-template-columns: 1fr; }
+.chart-card { background: #14171f; border: 1px solid #2c3140; border-radius: 6px; padding: 0.5rem; cursor: pointer; }
+.charts-grid.focused .chart-card { cursor: default; }
+.chart-card-title { font-size: 13px; color: #9fb3c8; margin-bottom: 0.25rem; }
+.chart-canvas-wrap { position: relative; height: 200px; }
+.charts-grid.focused .chart-canvas-wrap { height: 440px; }

@@ -65,3 +65,19 @@ test('formatChartResponse yields null change when previousClose is missing', () 
   assert.strictEqual(out.metadata.change, null);
   assert.strictEqual(out.metadata.changePercent, null);
 });
+
+test('getAssetData requests a daily interval for the 2y range', async () => {
+  let calledUrl;
+  const httpGet = async (url) => {
+    calledUrl = url;
+    return { data: { chart: { result: [{
+      meta: { regularMarketPrice: 1, regularMarketTime: 1, chartPreviousClose: 1, currency: 'USD' },
+      timestamp: [1748606400],
+      indicators: { quote: [{ open: [1], high: [1], low: [1], close: [1], volume: [1] }] },
+    }] } } };
+  };
+  const out = await getAssetData({ key: 'es', label: 'ES', symbol: 'ES=F' }, '2y', { httpGet, useCache: false });
+  assert.match(calledUrl, /range=2y/);
+  assert.match(calledUrl, /interval=1d/);
+  assert.ok(Array.isArray(out.history));
+});

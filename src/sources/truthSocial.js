@@ -1,11 +1,8 @@
 // src/sources/truthSocial.js
-const path = require('path');
-const fs = require('fs');
-const { execFile } = require('child_process');
 const moment = require('moment');
-
-const SCRIPT = path.join(__dirname, '../python/truthFetcher.py');
-const FIXTURES = path.join(__dirname, '../seeds/sample-posts.json');
+const { runPython, resolvePython } = require('../python/runner');
+const session = require('../auth/session');
+const { AuthError } = require('../auth/errors');
 
 function stripHtml(html) {
   return (html || '')
@@ -27,35 +24,62 @@ function normalizeStatus(raw) {
   };
 }
 
-// Default raw fetch: shell out to the Python truthbrush script, which prints a JSON array.
-function pythonRawFetch() {
-  return new Promise((resolve, reject) => {
-    const account = process.env.TRUTH_ACCOUNT || 'realDonaldTrump';
-    execFile('python3', [SCRIPT, account], { maxBuffer: 10 * 1024 * 1024 }, (error, stdout, stderr) => {
-      if (error) return reject(new Error(stderr || error.message));
-      try {
-        resolve(JSON.parse(stdout));
-      } catch (e) {
-        reject(new Error('Could not parse truthFetcher output'));
-      }
-    });
-  });
-}
-
-function loadFixtures() {
-  return JSON.parse(fs.readFileSync(FIXTURES, 'utf8'));
-}
-
-// `rawFetch` is injectable for tests; defaults to the Python fetch.
-async function fetchPosts({ rawFetch = pythonRawFetch } = {}) {
+// Default raw fetch: spawn the Python `fetch` subcommand with the token in env.
+async function pythonRawFetch(token, extraArgs = []) {
+  const account = process.env.TRUTH_ACCOUNT || 'realDonaldTrump';
   try {
-    const raw = await rawFetch();
-    if (!Array.isArray(raw) || raw.length === 0) throw new Error('empty fetch');
-    return raw.map(normalizeStatus);
+    const { stdout } = await runPython(['fetch', account, ...extraArgs], { TRUTHSOCIAL_TOKEN: token });
+    return JSON.parse(stdout);
   } catch (err) {
-    console.error('Truth Social fetch failed, using fixtures:', err.message);
-    return loadFixtures();
+    if (err.code === 2) {
+      throw new AuthError(err.stderr ? err.stderr.trim() : 'authentication failed');
+    }
+    if (err instanceof SyntaxError) {
+      throw new Error('Could not parse truthFetcher output');
+    }
+    throw new Error(err.stderr ? err.stderr.trim() : err.message);
   }
 }
 
-module.exports = { normalizeStatus, fetchPosts, stripHtml };
+// `token`/`rawFetch` are injectable for tests. No fixtures fallback by design:
+// errors propagate so the polling loop can decide (purge session on AuthError).
+async function fetchPosts({ token = session.getToken(), rawFetch = pythonRawFetch } = {}) {
+  if (!token) throw new AuthError('not authenticated');
+  const raw = await rawFetch(token);
+  if (!Array.isArray(raw)) throw new Error('truthFetcher returned a non-array');
+  return raw.map(normalizeStatus);
+}
+
+async function fetchSince(sinceId, { token = session.getToken(), rawFetch = pythonRawFetch } = {}) {
+  if (!token) throw new AuthError('not authenticated');
+  const raw = await rawFetch(token, ['--since', String(sinceId)]);
+  if (!Array.isArray(raw)) throw new Error('truthFetcher returned a non-array');
+  return raw.map(normalizeStatus);
+}
+
+async function fetchBefore(beforeId, { token = session.getToken(), rawFetch = pythonRawFetch } = {}) {
+  if (!token) throw new AuthError('not authenticated');
+  const raw = await rawFetch(token, ['--before', String(beforeId)]);
+  if (!Array.isArray(raw)) throw new Error('truthFetcher returned a non-array');
+  return raw.map(normalizeStatus);
+}
+
+async function pythonRawStatus(token, id) {
+  try {
+    const { stdout } = await runPython(['status', String(id)], { TRUTHSOCIAL_TOKEN: token });
+    return JSON.parse(stdout);
+  } catch (err) {
+    if (err.code === 2) throw new AuthError(err.stderr ? err.stderr.trim() : 'authentication failed');
+    if (err instanceof SyntaxError) throw new Error('Could not parse truthFetcher output');
+    throw new Error(err.stderr ? err.stderr.trim() : err.message);
+  }
+}
+
+async function fetchStatus(id, { token = session.getToken(), rawFetch = pythonRawStatus } = {}) {
+  if (!token) throw new AuthError('not authenticated');
+  const raw = await rawFetch(token, id);
+  if (!Array.isArray(raw) || !raw.length) return null;
+  return normalizeStatus(raw[0]);
+}
+
+module.exports = { normalizeStatus, fetchPosts, fetchSince, fetchBefore, fetchStatus, stripHtml, resolvePython };

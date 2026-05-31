@@ -40,3 +40,14 @@ test('normalizeForDedup truncates to 120 characters', () => {
   const long = 'a'.repeat(200);
   assert.strictEqual(normalizeForDedup(long).length, 120);
 });
+
+const { AuthError } = require('../src/auth/errors');
+
+test('collectPosts isolates a generic adapter failure but re-throws AuthError', async () => {
+  const authAdapter = async () => { throw new AuthError('token expired'); };
+  await assert.rejects(() => collectPosts({ adapters: [authAdapter] }), AuthError);
+
+  const genericAdapter = async () => { throw new Error('network down'); };
+  const posts = await collectPosts({ adapters: [genericAdapter] });
+  assert.deepStrictEqual(posts, []); // isolated, returns empty (no throw)
+});

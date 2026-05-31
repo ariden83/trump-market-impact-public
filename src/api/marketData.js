@@ -9,8 +9,9 @@ const PERIODS = {
   '1d': { interval: '5m' },
   '5d': { interval: '30m' },
   '1mo': { interval: '1d' },
-  '6mo': { interval: '1wk' },
-  '1y': { interval: '1mo' },
+  '6mo': { interval: '1d' },
+  '1y': { interval: '1d' },
+  '2y': { interval: '1d' },
 };
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
