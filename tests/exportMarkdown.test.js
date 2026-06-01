@@ -37,6 +37,7 @@ test('evolution computes Open→Close pct and direction with ±0.3% dead band', 
   assert.strictEqual(evolution({ open: 100, close: 100.1 }).direction, 'stagnant');
   assert.strictEqual(evolution({ open: 100, close: 99.8 }).direction, 'stagnant');
   assert.strictEqual(evolution({ open: 100, close: 100.3 }).direction, 'stagnant');
+  assert.strictEqual(evolution({ open: 100, close: 99.7 }).direction, 'stagnant');
 });
 
 test('evolution returns null on missing/zero data', () => {

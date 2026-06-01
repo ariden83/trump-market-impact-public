@@ -15,6 +15,7 @@ function evolution(candle) {
 }
 
 function reactionCandle(history, postTsMs) {
+  // Assumes history is sorted ascending by date (as marketData.js guarantees).
   if (!history || !history.length) return null;
   // Post's calendar day (UTC). Tolerance of ~1 day vs the candle's local date is
   // acceptable at daily resolution.
