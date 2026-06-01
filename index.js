@@ -12,7 +12,7 @@ const { createSyncService } = require('./src/sync/syncService');
 const { runRules, runLlm } = require('./src/api/impactEngine');
 const { classifyLlmError } = require('./src/llm/llmErrors');
 const assetsConfig = require('./src/config/assets');
-const { buildMarkdown, priceAt } = require('./src/export/exportMarkdown');
+const { buildMarkdown, reactionCandle, evolution } = require('./src/export/exportMarkdown');
 
 // createApp accepts an injectable service for testing.
 function createApp({
@@ -173,7 +173,8 @@ function createApp({
         for (const p of posts) {
           const a = p.impact && p.impact.perAsset && p.impact.perAsset[asset.key];
           if (a && a.direction && a.direction !== 'neutral') {
-            markers.push({ date: p.date, direction: a.direction, magnitude: a.magnitude, price: priceAt(history, p.timestamp), text: p.text });
+            const candle = reactionCandle(history, p.timestamp);
+            markers.push({ date: p.date, direction: a.direction, magnitude: a.magnitude, evolution: evolution(candle), text: p.text });
           }
         }
         sections.push({ label: asset.label, markers });
