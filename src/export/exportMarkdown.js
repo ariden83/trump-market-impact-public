@@ -26,19 +26,6 @@ function reactionCandle(history, postTsMs) {
   return null;
 }
 
-function priceAt(history, tsMs) {
-  // history timestamps are UNIX SECONDS; tsMs is milliseconds.
-  const tsec = tsMs / 1000;
-  let best = null;
-  let bestDist = Infinity;
-  for (const h of history || []) {
-    if (h.close == null) continue;
-    const d = Math.abs(h.timestamp - tsec);
-    if (d < bestDist) { bestDist = d; best = h.close; }
-  }
-  return best;
-}
-
 function escapeCell(s) {
   return String(s == null ? '' : s).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
 }
@@ -80,4 +67,4 @@ function buildMarkdown({ period, generatedAt, sections }) {
   return lines.join('\n');
 }
 
-module.exports = { buildMarkdown, priceAt, escapeCell, reactionCandle, evolution };
+module.exports = { buildMarkdown, escapeCell, reactionCandle, evolution };

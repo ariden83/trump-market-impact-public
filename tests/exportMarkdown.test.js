@@ -1,13 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { buildMarkdown, priceAt, escapeCell, reactionCandle, evolution } = require('../src/export/exportMarkdown');
-
-test('priceAt finds the nearest close (seconds vs ms)', () => {
-  const history = [{ timestamp: 1000, close: 10 }, { timestamp: 2000, close: 20 }];
-  assert.strictEqual(priceAt(history, 1100 * 1000), 10);
-  assert.strictEqual(priceAt(history, 1900 * 1000), 20);
-  assert.strictEqual(priceAt([], 1000), null);
-});
+const { buildMarkdown, escapeCell, reactionCandle, evolution } = require('../src/export/exportMarkdown');
 
 test('escapeCell neutralizes pipes and newlines', () => {
   assert.strictEqual(escapeCell('a | b\nc'), 'a \\| b c');
