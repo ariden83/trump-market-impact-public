@@ -3,6 +3,17 @@
 // Claude). Pure / no I/O so it's unit-testable.
 const ARROW = { bullish: '▲', bearish: '▼', neutral: '–' };
 
+const STAGNANT_THRESHOLD = 0.003; // ±0,3 % → considéré « stagnant »
+
+function evolution(candle) {
+  if (!candle || candle.open == null || candle.close == null || candle.open === 0) return null;
+  const pct = Math.round(((candle.close - candle.open) / candle.open) * 1e6) / 1e6;
+  let direction = 'stagnant';
+  if (pct > STAGNANT_THRESHOLD) direction = 'monté';
+  else if (pct < -STAGNANT_THRESHOLD) direction = 'descendu';
+  return { pct, direction };
+}
+
 function priceAt(history, tsMs) {
   // history timestamps are UNIX SECONDS; tsMs is milliseconds.
   const tsec = tsMs / 1000;
@@ -44,4 +55,4 @@ function buildMarkdown({ period, generatedAt, sections }) {
   return lines.join('\n');
 }
 
-module.exports = { buildMarkdown, priceAt, escapeCell };
+module.exports = { buildMarkdown, priceAt, escapeCell, evolution };

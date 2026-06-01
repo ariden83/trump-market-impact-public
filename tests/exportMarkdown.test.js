@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { buildMarkdown, priceAt, escapeCell } = require('../src/export/exportMarkdown');
+const { buildMarkdown, priceAt, escapeCell, evolution } = require('../src/export/exportMarkdown');
 
 test('priceAt finds the nearest close (seconds vs ms)', () => {
   const history = [{ timestamp: 1000, close: 10 }, { timestamp: 2000, close: 20 }];
@@ -11,6 +11,21 @@ test('priceAt finds the nearest close (seconds vs ms)', () => {
 
 test('escapeCell neutralizes pipes and newlines', () => {
   assert.strictEqual(escapeCell('a | b\nc'), 'a \\| b c');
+});
+
+test('evolution computes Open→Close pct and direction with ±0.3% dead band', () => {
+  assert.deepStrictEqual(evolution({ open: 100, close: 101.8 }), { pct: 0.018, direction: 'monté' });
+  assert.deepStrictEqual(evolution({ open: 100, close: 99.1 }), { pct: -0.009, direction: 'descendu' });
+  assert.strictEqual(evolution({ open: 100, close: 100.1 }).direction, 'stagnant');
+  assert.strictEqual(evolution({ open: 100, close: 99.8 }).direction, 'stagnant');
+  assert.strictEqual(evolution({ open: 100, close: 100.3 }).direction, 'stagnant');
+});
+
+test('evolution returns null on missing/zero data', () => {
+  assert.strictEqual(evolution(null), null);
+  assert.strictEqual(evolution({ open: null, close: 10 }), null);
+  assert.strictEqual(evolution({ open: 10, close: null }), null);
+  assert.strictEqual(evolution({ open: 0, close: 10 }), null);
 });
 
 test('buildMarkdown renders a table per asset and a message for empty ones', () => {
