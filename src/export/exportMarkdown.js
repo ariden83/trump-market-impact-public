@@ -34,9 +34,9 @@ const EVO_ARROW = { 'monté': '▲', 'descendu': '▼', 'stagnant': '≈' };
 
 function formatEvolution(evo) {
   if (!evo) return '—';
-  const pctVal = evo.pct * 100;
-  const sign = pctVal > 0 ? '+' : ''; // negatives already carry '-'
-  const num = pctVal.toFixed(1).replace('.', ','); // French decimal comma
+  const rounded = parseFloat((evo.pct * 100).toFixed(1)) + 0; // +0 normalizes -0 → 0
+  const sign = rounded > 0 ? '+' : ''; // negatives keep their own '-', zero gets no sign
+  const num = rounded.toFixed(1).replace('.', ','); // French decimal comma
   const body = `${sign}${num} %`;
   if (evo.direction === 'stagnant') return `≈ stable (${body})`;
   return `${EVO_ARROW[evo.direction] || ''} ${body}`;

@@ -63,3 +63,14 @@ test('buildMarkdown renders the Évolution column, the analysis header and empty
   assert.match(md, /## Gold \(0 posts\)/);
   assert.match(md, /Aucun post à impact directionnel/);
 });
+
+test('buildMarkdown normalizes negative-zero evolution (no -0,0 %)', () => {
+  const md = buildMarkdown({
+    period: '1y', generatedAt: '2026-05-31',
+    sections: [{ label: 'S&P', markers: [
+      { date: '2026-05-20', direction: 'bullish', magnitude: 1, evolution: { pct: -0.0004, direction: 'stagnant' }, text: 'x' },
+    ] }],
+  });
+  assert.match(md, /≈ stable \(0,0 %\)/);
+  assert.doesNotMatch(md, /-0,0 %/);
+});
