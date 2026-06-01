@@ -14,6 +14,17 @@ function evolution(candle) {
   return { pct, direction };
 }
 
+function reactionCandle(history, postTsMs) {
+  if (!history || !history.length) return null;
+  // Post's calendar day (UTC). Tolerance of ~1 day vs the candle's local date is
+  // acceptable at daily resolution.
+  const postDate = new Date(postTsMs).toISOString().slice(0, 10); // 'YYYY-MM-DD'
+  for (const c of history) {
+    if (c && c.date && c.date >= postDate) return c; // ISO date string compare
+  }
+  return null;
+}
+
 function priceAt(history, tsMs) {
   // history timestamps are UNIX SECONDS; tsMs is milliseconds.
   const tsec = tsMs / 1000;
@@ -55,4 +66,4 @@ function buildMarkdown({ period, generatedAt, sections }) {
   return lines.join('\n');
 }
 
-module.exports = { buildMarkdown, priceAt, escapeCell, evolution };
+module.exports = { buildMarkdown, priceAt, escapeCell, reactionCandle, evolution };

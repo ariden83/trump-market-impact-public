@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { buildMarkdown, priceAt, escapeCell, evolution } = require('../src/export/exportMarkdown');
+const { buildMarkdown, priceAt, escapeCell, reactionCandle, evolution } = require('../src/export/exportMarkdown');
 
 test('priceAt finds the nearest close (seconds vs ms)', () => {
   const history = [{ timestamp: 1000, close: 10 }, { timestamp: 2000, close: 20 }];
@@ -11,6 +11,24 @@ test('priceAt finds the nearest close (seconds vs ms)', () => {
 
 test('escapeCell neutralizes pipes and newlines', () => {
   assert.strictEqual(escapeCell('a | b\nc'), 'a \\| b c');
+});
+
+test('reactionCandle returns the first candle on/after the post calendar day', () => {
+  const history = [
+    { date: '2026-05-18', open: 1, close: 2 },
+    { date: '2026-05-19', open: 3, close: 4 },
+    { date: '2026-05-22', open: 5, close: 6 },
+  ];
+  const ts19 = Date.parse('2026-05-19T14:00:00Z');
+  assert.strictEqual(reactionCandle(history, ts19).date, '2026-05-19');
+  const ts20 = Date.parse('2026-05-20T14:00:00Z');
+  assert.strictEqual(reactionCandle(history, ts20).date, '2026-05-22');
+});
+
+test('reactionCandle returns null when no candle is on/after the post', () => {
+  const history = [{ date: '2026-05-18', open: 1, close: 2 }];
+  assert.strictEqual(reactionCandle(history, Date.parse('2026-05-25T00:00:00Z')), null);
+  assert.strictEqual(reactionCandle([], Date.parse('2026-05-19T00:00:00Z')), null);
 });
 
 test('evolution computes Open→Close pct and direction with ±0.3% dead band', () => {
