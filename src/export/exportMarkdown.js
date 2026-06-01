@@ -42,11 +42,25 @@ function escapeCell(s) {
   return String(s == null ? '' : s).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
 }
 
+const EVO_ARROW = { 'monté': '▲', 'descendu': '▼', 'stagnant': '≈' };
+
+function formatEvolution(evo) {
+  if (!evo) return '—';
+  const pctVal = evo.pct * 100;
+  const sign = pctVal > 0 ? '+' : ''; // negatives already carry '-'
+  const num = pctVal.toFixed(1).replace('.', ','); // French decimal comma
+  const body = `${sign}${num} %`;
+  if (evo.direction === 'stagnant') return `≈ stable (${body})`;
+  return `${EVO_ARROW[evo.direction] || ''} ${body}`;
+}
+
 function buildMarkdown({ period, generatedAt, sections }) {
   const lines = [];
   lines.push(`# Trump Market Impact — export (période ${period}, généré le ${generatedAt})`);
   lines.push('');
-  lines.push("Impact attendu par actif des posts de Donald Trump (moteur hybride règles + LLM). Direction = sens attendu, magnitude 0–3, « Cours » = cours de l'actif au moment du post.");
+  lines.push("Impact attendu par actif des posts de Donald Trump (moteur hybride règles + LLM). Direction = sens attendu, Magnitude 0–3. « Évolution » = mouvement Open→Close de la séance de bourse qui suit le post.");
+  lines.push('');
+  lines.push("**Analyse demandée :** pour chaque actif, le mouvement réel va-t-il dans le sens de l'impact attendu (Direction) ? Son ampleur est-elle cohérente avec la Magnitude (0–3) ? Signale les contre-exemples notables.");
   for (const s of sections) {
     lines.push('');
     lines.push(`## ${s.label} (${s.markers.length} posts)`);
@@ -54,12 +68,11 @@ function buildMarkdown({ period, generatedAt, sections }) {
       lines.push('_Aucun post à impact directionnel sur la période._');
       continue;
     }
-    lines.push('| Date | Direction | Magnitude | Cours | Post |');
+    lines.push('| Date | Direction | Magnitude | Évolution | Post |');
     lines.push('|---|---|---|---|---|');
     for (const m of s.markers) {
       const dir = `${ARROW[m.direction] || ''} ${m.direction}`.trim();
-      const price = m.price != null ? m.price : '—';
-      lines.push(`| ${m.date} | ${dir} | ${m.magnitude} | ${price} | ${escapeCell(m.text)} |`);
+      lines.push(`| ${m.date} | ${dir} | ${m.magnitude} | ${formatEvolution(m.evolution)} | ${escapeCell(m.text)} |`);
     }
   }
   lines.push('');

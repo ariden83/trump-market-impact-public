@@ -46,17 +46,26 @@ test('evolution returns null on missing/zero data', () => {
   assert.strictEqual(evolution({ open: 0, close: 10 }), null);
 });
 
-test('buildMarkdown renders a table per asset and a message for empty ones', () => {
+test('buildMarkdown renders the Évolution column, the analysis header and empty sections', () => {
   const md = buildMarkdown({
     period: '1y', generatedAt: '2026-05-31',
     sections: [
-      { label: 'S&P', markers: [{ date: '2026-05-20', direction: 'bearish', magnitude: 2, price: 5012.5, text: 'Tariffs | now' }] },
+      { label: 'S&P', markers: [
+        { date: '2026-05-20', direction: 'bearish', magnitude: 2, evolution: { pct: -0.009, direction: 'descendu' }, text: 'Tariffs | now' },
+        { date: '2026-05-21', direction: 'bullish', magnitude: 1, evolution: { pct: 0.018, direction: 'monté' }, text: 'Great deal' },
+        { date: '2026-05-22', direction: 'bullish', magnitude: 1, evolution: { pct: 0.001, direction: 'stagnant' }, text: 'meh' },
+        { date: '2026-05-23', direction: 'bearish', magnitude: 3, evolution: null, text: 'no data' },
+      ] },
       { label: 'Gold', markers: [] },
     ],
   });
   assert.match(md, /# Trump Market Impact/);
-  assert.match(md, /## S&P \(1 posts\)/);
-  assert.match(md, /\| 2026-05-20 \| ▼ bearish \| 2 \| 5012.5 \| Tariffs \\\| now \|/);
+  assert.match(md, /mouvement réel va-t-il dans le sens de l'impact attendu/);
+  assert.match(md, /\| Date \| Direction \| Magnitude \| Évolution \| Post \|/);
+  assert.match(md, /\| 2026-05-20 \| ▼ bearish \| 2 \| ▼ -0,9 % \| Tariffs \\\| now \|/);
+  assert.match(md, /\| 2026-05-21 \| ▲ bullish \| 1 \| ▲ \+1,8 % \| Great deal \|/);
+  assert.match(md, /\| 2026-05-22 \| ▲ bullish \| 1 \| ≈ stable \(\+0,1 %\) \| meh \|/);
+  assert.match(md, /\| 2026-05-23 \| ▼ bearish \| 3 \| — \| no data \|/);
   assert.match(md, /## Gold \(0 posts\)/);
   assert.match(md, /Aucun post à impact directionnel/);
 });
