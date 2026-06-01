@@ -263,19 +263,20 @@ test('GET /api/export is gated when unauthenticated', async () => {
   assert.strictEqual(status, 409);
 });
 
-test('GET /api/export returns markdown with per-asset markers', async () => {
-  const post = { date: '2026-05-20', timestamp: 1747699200000, text: 'Tariffs', impact: { perAsset: { brent: { direction: 'bearish', magnitude: 2, confidence: 0.8, rationale: 'r' } } } };
+test('GET /api/export returns markdown with per-asset Évolution', async () => {
+  // post on 2026-05-20; candle that day moved 80 → 81.6 = +2,0 %
+  const post = { date: '2026-05-20', timestamp: Date.parse('2026-05-20T14:00:00Z'), text: 'Tariffs', impact: { perAsset: { brent: { direction: 'bearish', magnitude: 2, confidence: 0.8, rationale: 'r' } } } };
   const app = createApp({
     session: fakeSession(true),
     service: {
       getStore: () => ({ getByTimeRange: () => [post] }),
-      getAssetHistory: async () => ({ history: [{ timestamp: Math.floor(1747699200000 / 1000), close: 80 }] }),
+      getAssetHistory: async () => ({ history: [{ date: '2026-05-20', open: 80, close: 81.6, timestamp: Math.floor(Date.parse('2026-05-20T14:00:00Z') / 1000) }] }),
     },
   });
   const { status, body, contentType } = await getText(app, '/api/export?period=1y');
   assert.strictEqual(status, 200);
   assert.match(contentType, /text\/markdown/);
   assert.match(body, /## Brent \(1 posts\)/);
-  assert.match(body, /bearish/);
-  assert.match(body, /\| 80 \|/);
+  assert.match(body, /▼ bearish/);
+  assert.match(body, /▲ \+2,0 %/);
 });
