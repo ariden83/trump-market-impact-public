@@ -84,6 +84,8 @@ main { display: flex; flex-direction: column; gap: 24px; padding: 24px; }
 .chart-controls select { background: #0f1115; color: #e6e6e6; border: 1px solid #2c3140; border-radius: 4px; padding: 2px 6px; }
 #chart-back { background: #0f1115; color: #e6e6e6; border: 1px solid #2c3140; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
 #chart-export { background: #0f1115; color: #e6e6e6; border: 1px solid #2c3140; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+#chart-score-toggle { background: #0f1115; color: #e6e6e6; border: 1px solid #2c3140; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+#chart-score-toggle:hover, #chart-export:hover, #chart-back:hover { background: #1a1d26; }
 .charts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 1rem; }
 .charts-grid.focused { grid-template-columns: 1fr; }
 .chart-card { background: #14171f; border: 1px solid #2c3140; border-radius: 6px; padding: 0.75rem; cursor: pointer; }

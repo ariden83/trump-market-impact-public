@@ -155,17 +155,38 @@ function buildChart(canvas, history, markers) {
         },
         zoom: {
           zoom: {
-            drag: { enabled: true, backgroundColor: 'rgba(59,130,246,0.25)' }, // glisser pour zoomer
-            wheel: { enabled: true, modifierKey: 'ctrl' },                      // ctrl + molette
-            pinch: { enabled: true },                                          // pincer (tactile)
+            drag: { enabled: true, backgroundColor: 'rgba(59,130,246,0.25)' },
+            wheel: { enabled: true },
+            pinch: { enabled: true },
             mode: 'x',
+            onZoom: ({ chart }) => {
+              if (zoomSyncing) return;
+              zoomSyncing = true;
+              const { min, max } = chart.scales.x;
+              for (const c of chartInstances) {
+                if (c !== chart) c.zoomScale('x', { min, max }, 'none');
+              }
+              zoomSyncing = false;
+            },
           },
-          pan: { enabled: true, mode: 'x', modifierKey: 'shift' },             // shift + glisser pour déplacer
+          pan: {
+            enabled: true,
+            mode: 'x',
+            onPan: ({ chart }) => {
+              if (zoomSyncing) return;
+              zoomSyncing = true;
+              const { min, max } = chart.scales.x;
+              for (const c of chartInstances) {
+                if (c !== chart) c.zoomScale('x', { min, max }, 'none');
+              }
+              zoomSyncing = false;
+            },
+          },
         },
       },
     },
   });
-  canvas.ondblclick = () => chart.resetZoom();
+  canvas.ondblclick = () => { for (const c of chartInstances) c.resetZoom(); };
   return chart;
 }
 
@@ -188,7 +209,10 @@ async function renderCharts() {
   const container = document.getElementById('charts');
   chartInstances.forEach((c) => c.destroy());
   chartInstances = [];
+  chartScoreInstances.forEach((c) => c.destroy());
+  chartScoreInstances = [];
   container.textContent = '';
+  document.getElementById('charts-score').textContent = '';
   const focusing = chartViewMode === 'one' && chartFocusKey;
   container.classList.toggle('focused', !!focusing);
   document.getElementById('chart-back').hidden = !focusing;
@@ -215,6 +239,11 @@ async function renderCharts() {
   });
   const datas = await Promise.all(keys.map((k) => loadAssetChartData(k, period)));
   cards.forEach((c, i) => chartInstances.push(buildChart(c.canvas, datas[i].history, datas[i].markers)));
+
+  if (!focusing) {
+    chartDatas = keys.map((k, i) => ({ key: k, history: datas[i].history, markers: datas[i].markers }));
+    if (chartDisplayType === 'score') renderScoreCharts();
+  }
 }
 
 let pollTimer = null;
@@ -222,12 +251,16 @@ let postsOffset = 0;
 let allLoaded = false;
 let loadingMore = false;
 let assetsCache = [];
+let zoomSyncing = false;
 let latestImpact = null;
 const shownIds = new Set();
 let scrollObserver = null;
 let chartInstances = [];
+let chartScoreInstances = [];
+let chartDatas = []; // [{key, history, markers}] — toujours toutes les assets
 let chartViewMode = 'all'; // 'all' | 'one'
 let chartFocusKey = null;
+let chartDisplayType = 'price'; // 'price' | 'score'
 
 function buildPostElement(p) {
   const div = document.createElement('div');
@@ -396,7 +429,11 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
 });
 
 document.getElementById('chart-period').addEventListener('change', renderCharts);
-document.getElementById('chart-back').addEventListener('click', () => { chartViewMode = 'all'; chartFocusKey = null; renderCharts(); });
+document.getElementById('chart-back').addEventListener('click', () => {
+  chartViewMode = 'all';
+  chartFocusKey = null;
+  if (chartDisplayType === 'score') renderScoreCharts(); else renderCharts();
+});
 document.getElementById('assets').addEventListener('click', (e) => {
   const card = e.target.closest('.asset-card');
   if (!card || !card.dataset.key) return;
@@ -409,5 +446,191 @@ document.getElementById('chart-export').addEventListener('click', () => {
   const period = document.getElementById('chart-period').value;
   window.location.href = `/api/export?period=${encodeURIComponent(period)}`;
 });
+
+document.getElementById('chart-score-toggle').addEventListener('click', () => {
+  chartDisplayType = chartDisplayType === 'price' ? 'score' : 'price';
+  const isScore = chartDisplayType === 'score';
+  document.getElementById('charts').hidden = isScore;
+  document.getElementById('charts-score').hidden = !isScore;
+  document.getElementById('chart-score-toggle').textContent = isScore ? '← Vue Cours' : '↕ Vue Score';
+  if (isScore && !chartScoreInstances.length) renderScoreCharts();
+});
+
+function buildScoreChart(canvas, history, markers) {
+  // Ligne de variation journalière (x = ms, y = %)
+  const dailyChangeData = history.map((h, i) => ({
+    x: h.timestamp * 1000,
+    y: i === 0 || history[i - 1].close == null || h.close == null ? null
+      : parseFloat(((h.close - history[i - 1].close) / history[i - 1].close * 100).toFixed(2)),
+  }));
+
+  // Amplitude max par jour pour la ligne de score — ancré au timestamp du post (pas à la clôture)
+  const scoreByDay = {}; // day → { value, x }
+  for (const m of markers) {
+    const day = new Date(m.timestamp).toISOString().slice(0, 10);
+    const value = m.direction === 'bullish' ? m.magnitude : m.direction === 'bearish' ? -m.magnitude : 0;
+    if (scoreByDay[day] === undefined || Math.abs(value) > Math.abs(scoreByDay[day].value)) {
+      scoreByDay[day] = { value, x: m.timestamp };
+    }
+  }
+  // Pour chaque jour d'historique : post → ancré au timestamp du post ; sans post → clôture à y=0
+  const scoreLine = history.map((h) => {
+    const day = new Date(h.timestamp * 1000).toISOString().slice(0, 10);
+    return scoreByDay[day]
+      ? { x: scoreByDay[day].x, y: scoreByDay[day].value }
+      : { x: h.timestamp * 1000, y: 0 };
+  }).sort((a, b) => a.x - b.x);
+
+  // Tous les markers individuels (comme buildChart)
+  const minX = history.length ? history[0].timestamp * 1000 : -Infinity;
+  const maxX = history.length ? history[history.length - 1].timestamp * 1000 : Infinity;
+  const inRange = markers.filter((m) => m.timestamp >= minX && m.timestamp <= maxX);
+  const bullishPts = inRange.filter((m) => m.direction === 'bullish').map((m) => ({ x: m.timestamp, y: m.magnitude, m }));
+  const bearishPts = inRange.filter((m) => m.direction === 'bearish').map((m) => ({ x: m.timestamp, y: -m.magnitude, m }));
+
+  const chart = new Chart(canvas.getContext('2d'), {
+    data: {
+      datasets: [
+        {
+          type: 'line',
+          label: 'Score impact Trump',
+          data: scoreLine,
+          borderWidth: 2,
+          tension: 0.4,
+          fill: false,
+          pointRadius: 0,
+          segment: {
+            borderColor: (ctx) => {
+              const y0 = ctx.p0.parsed.y, y1 = ctx.p1.parsed.y;
+              if (y0 >= 0 && y1 >= 0) return '#16a34a';
+              if (y0 <= 0 && y1 <= 0) return '#dc2626';
+              return '#6b7280';
+            },
+          },
+        },
+        {
+          type: 'scatter',
+          label: 'Haussier',
+          data: bullishPts,
+          showLine: false,
+          pointStyle: 'triangle',
+          rotation: 0,
+          radius: (ctx) => 3 + (ctx.raw?.m?.magnitude || 0) * 2,
+          backgroundColor: '#16a34a',
+          borderColor: '#16a34a',
+        },
+        {
+          type: 'scatter',
+          label: 'Baissier',
+          data: bearishPts,
+          showLine: false,
+          pointStyle: 'triangle',
+          rotation: 180,
+          radius: (ctx) => 3 + (ctx.raw?.m?.magnitude || 0) * 2,
+          backgroundColor: '#dc2626',
+          borderColor: '#dc2626',
+        },
+        {
+          type: 'line',
+          label: 'Variation journalière (%)',
+          data: dailyChangeData,
+          borderColor: '#3b82f6',
+          borderWidth: 1.5,
+          tension: 0.2,
+          fill: false,
+          pointRadius: 0,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      scales: {
+        x: { type: 'linear', ticks: { maxTicksLimit: 6, callback: (v) => new Date(v).toISOString().slice(0, 10), color: '#9fb3c8' }, grid: { display: false } },
+        y: { ticks: { color: '#9fb3c8' } },
+      },
+      plugins: {
+        legend: { display: true },
+        tooltip: {
+          callbacks: {
+            title: (items) => items[0] ? new Date(items[0].parsed.x).toISOString().slice(0, 10) : '',
+            label: (item) => {
+              const m = item.raw?.m;
+              if (m) return `${m.direction} m${m.magnitude}: ${m.text.slice(0, 80)}`;
+              if (item.datasetIndex === 3) return `Variation: ${item.raw?.y != null ? Number(item.raw.y).toFixed(2) + '%' : '—'}`;
+              return `Score: ${item.raw?.y ?? 0}`;
+            },
+          },
+        },
+        zoom: {
+          zoom: {
+            drag: { enabled: true, backgroundColor: 'rgba(59,130,246,0.25)' },
+            wheel: { enabled: true },
+            pinch: { enabled: true },
+            mode: 'x',
+            onZoom: ({ chart }) => {
+              if (zoomSyncing) return;
+              zoomSyncing = true;
+              const { min, max } = chart.scales.x;
+              for (const c of chartScoreInstances) {
+                if (c !== chart) c.zoomScale('x', { min, max }, 'none');
+              }
+              zoomSyncing = false;
+            },
+          },
+          pan: {
+            enabled: true,
+            mode: 'x',
+            onPan: ({ chart }) => {
+              if (zoomSyncing) return;
+              zoomSyncing = true;
+              const { min, max } = chart.scales.x;
+              for (const c of chartScoreInstances) {
+                if (c !== chart) c.zoomScale('x', { min, max }, 'none');
+              }
+              zoomSyncing = false;
+            },
+          },
+        },
+      },
+    },
+  });
+  canvas.ondblclick = () => { for (const c of chartScoreInstances) c.resetZoom(); };
+  return chart;
+}
+
+function renderScoreCharts() {
+  const container = document.getElementById('charts-score');
+  chartScoreInstances.forEach((c) => c.destroy());
+  chartScoreInstances = [];
+  container.textContent = '';
+
+  const focusing = chartViewMode === 'one' && chartFocusKey;
+  container.classList.toggle('focused', !!focusing);
+  document.getElementById('chart-back').hidden = !focusing;
+  document.getElementById('chart-title').textContent = focusing
+    ? ((assetsCache.find((a) => a.key === chartFocusKey) || {}).label || chartFocusKey)
+    : 'Score par actif';
+
+  const data = focusing ? chartDatas.filter((d) => d.key === chartFocusKey) : chartDatas;
+  for (const { key, history, markers } of data) {
+    if (!history.length) continue;
+    const asset = assetsCache.find((a) => a.key === key);
+    const card = document.createElement('div');
+    card.className = 'chart-card';
+    if (!focusing) card.addEventListener('click', () => { chartFocusKey = key; chartViewMode = 'one'; renderScoreCharts(); });
+    const title = document.createElement('div');
+    title.className = 'chart-card-title';
+    title.textContent = asset ? asset.label : key;
+    const wrap = document.createElement('div');
+    wrap.className = 'chart-canvas-wrap';
+    const canvas = document.createElement('canvas');
+    wrap.appendChild(canvas);
+    card.append(title, wrap);
+    container.appendChild(card);
+    chartScoreInstances.push(buildScoreChart(canvas, history, markers));
+  }
+}
 
 checkAuth();
