@@ -8,10 +8,10 @@ const BASE_URL = 'https://query1.finance.yahoo.com/v8/finance/chart/';
 const PERIODS = {
   '1d': { interval: '5m' },
   '5d': { interval: '30m' },
-  '1mo': { interval: '1d' },
-  '6mo': { interval: '1d' },
-  '1y': { interval: '1d' },
-  '2y': { interval: '1d' },
+  '1mo': { interval: '1h' },
+  '6mo': { interval: '1h' },
+  '1y': { interval: '1h' },
+  '2y': { interval: '1h' },
 };
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -74,9 +74,9 @@ function formatChartResponse(response) {
   return { metadata, data };
 }
 
-async function getAssetData(asset, period = '1d', { httpGet = defaultHttpGet, useCache = true } = {}) {
-  const interval = (PERIODS[period] || PERIODS['1d']).interval;
-  const cacheKey = `${asset.symbol}:${period}`;
+async function getAssetData(asset, period = '1d', { httpGet = defaultHttpGet, useCache = true, interval: intervalOverride } = {}) {
+  const interval = intervalOverride || (PERIODS[period] || PERIODS['1d']).interval;
+  const cacheKey = `${asset.symbol}:${period}:${interval}`;
 
   if (useCache) {
     await initStorage();

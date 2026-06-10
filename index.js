@@ -64,7 +64,8 @@ function createApp({
 
   app.get('/api/asset/:key/history', async (req, res) => {
     try {
-      res.json(await service.getAssetHistory(req.params.key, req.query.period || '1d'));
+      const opts = req.query.interval ? { interval: req.query.interval } : {};
+    res.json(await service.getAssetHistory(req.params.key, req.query.period || '1d', opts));
     } catch (err) {
       console.error(err);
       res.status(500).json({ error: 'history failed' });

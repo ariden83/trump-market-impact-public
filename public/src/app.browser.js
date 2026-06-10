@@ -146,7 +146,7 @@ function buildChart(canvas, history, markers) {
         legend: { display: false },
         tooltip: {
           callbacks: {
-            title: (items) => (items[0] ? new Date(items[0].parsed.x).toISOString().slice(0, 10) : ''),
+            title: (items) => (items[0] ? new Date(items[0].parsed.x).toISOString().slice(0, 16).replace('T', ' ') : ''),
             label: (item) => {
               const m = item.raw && item.raw.m;
               return m ? `${m.direction} m${m.magnitude}: ${m.text.slice(0, 80)}` : `Cours: ${item.parsed.y}`;
@@ -190,11 +190,12 @@ function buildChart(canvas, history, markers) {
   return chart;
 }
 
-async function loadAssetChartData(key, period) {
+async function loadAssetChartData(key, period, interval) {
   let history = [];
   let markers = [];
+  const historyUrl = `/api/asset/${encodeURIComponent(key)}/history?period=${period}` + (interval ? `&interval=${interval}` : '');
   try {
-    const d = await fetchJSON(`/api/asset/${encodeURIComponent(key)}/history?period=${period}`);
+    const d = await fetchJSON(historyUrl);
     history = (d.history || []).filter((h) => h.close != null);
   } catch (err) { console.error('history failed', key, err); }
   try {
@@ -242,6 +243,7 @@ async function renderCharts() {
 
   if (!focusing) {
     chartDatas = keys.map((k, i) => ({ key: k, history: datas[i].history, markers: datas[i].markers }));
+    chartScoreDatas = []; // invalide le cache score lors d'un changement de période
     if (chartDisplayType === 'score') renderScoreCharts();
   }
 }
@@ -257,7 +259,8 @@ const shownIds = new Set();
 let scrollObserver = null;
 let chartInstances = [];
 let chartScoreInstances = [];
-let chartDatas = []; // [{key, history, markers}] — toujours toutes les assets
+let chartDatas = []; // [{key, history, markers}] — vue cours (1h)
+let chartScoreDatas = []; // [{key, history, markers}] — vue score (1d)
 let chartViewMode = 'all'; // 'all' | 'one'
 let chartFocusKey = null;
 let chartDisplayType = 'price'; // 'price' | 'score'
@@ -464,26 +467,32 @@ function buildScoreChart(canvas, history, markers) {
       : parseFloat(((h.close - history[i - 1].close) / history[i - 1].close * 100).toFixed(2)),
   }));
 
-  // Amplitude max par jour pour la ligne de score — ancré au timestamp du post (pas à la clôture)
-  const scoreByDay = {}; // day → { value, x }
-  for (const m of markers) {
-    const day = new Date(m.timestamp).toISOString().slice(0, 10);
-    const value = m.direction === 'bullish' ? m.magnitude : m.direction === 'bearish' ? -m.magnitude : 0;
-    if (scoreByDay[day] === undefined || Math.abs(value) > Math.abs(scoreByDay[day].value)) {
-      scoreByDay[day] = { value, x: m.timestamp };
-    }
-  }
-  // Pour chaque jour d'historique : post → ancré au timestamp du post ; sans post → clôture à y=0
-  const scoreLine = history.map((h) => {
-    const day = new Date(h.timestamp * 1000).toISOString().slice(0, 10);
-    return scoreByDay[day]
-      ? { x: scoreByDay[day].x, y: scoreByDay[day].value }
-      : { x: h.timestamp * 1000, y: 0 };
-  }).sort((a, b) => a.x - b.x);
-
-  // Tous les markers individuels (comme buildChart)
+  // Score line : somme algébrique des impacts par tranche de 1h
+  // (posts à 11h11 et 11h49 → même bucket 11h00 ; addition des haussiers, soustraction des baissiers)
+  // Ancres à y=0 en début et fin de période pour que la courbe parte et revienne à zéro
+  const BUCKET_MS = 60 * 60 * 1000;
+  const anchorStart = history.length ? history[0].timestamp * 1000 : null;
+  const anchorEnd = history.length ? history[history.length - 1].timestamp * 1000 : null;
   const minX = history.length ? history[0].timestamp * 1000 : -Infinity;
   const maxX = history.length ? history[history.length - 1].timestamp * 1000 : Infinity;
+  const valueByBucket = {};
+  for (const m of markers) {
+    if (m.timestamp < minX || m.timestamp > maxX) continue;
+    const val = m.direction === 'bullish' ? m.magnitude : m.direction === 'bearish' ? -m.magnitude : 0;
+    if (val === 0) continue;
+    const bucket = Math.floor(m.timestamp / BUCKET_MS) * BUCKET_MS;
+    valueByBucket[bucket] = (valueByBucket[bucket] || 0) + val;
+  }
+  const scoreLine = [];
+  if (anchorStart !== null) scoreLine.push({ x: anchorStart, y: 0 });
+  for (const [ts, val] of Object.entries(valueByBucket).sort((a, b) => Number(a[0]) - Number(b[0]))) {
+    scoreLine.push({ x: Number(ts), y: val });
+  }
+  if (anchorEnd !== null && (!scoreLine.length || scoreLine[scoreLine.length - 1].x !== anchorEnd)) {
+    scoreLine.push({ x: anchorEnd, y: 0 });
+  }
+
+  // Tous les markers individuels (comme buildChart)
   const inRange = markers.filter((m) => m.timestamp >= minX && m.timestamp <= maxX);
   const bullishPts = inRange.filter((m) => m.direction === 'bullish').map((m) => ({ x: m.timestamp, y: m.magnitude, m }));
   const bearishPts = inRange.filter((m) => m.direction === 'bearish').map((m) => ({ x: m.timestamp, y: -m.magnitude, m }));
@@ -532,7 +541,7 @@ function buildScoreChart(canvas, history, markers) {
         },
         {
           type: 'line',
-          label: 'Variation journalière (%)',
+          label: 'Variation (%)',
           data: dailyChangeData,
           borderColor: '#3b82f6',
           borderWidth: 1.5,
@@ -554,7 +563,7 @@ function buildScoreChart(canvas, history, markers) {
         legend: { display: true },
         tooltip: {
           callbacks: {
-            title: (items) => items[0] ? new Date(items[0].parsed.x).toISOString().slice(0, 10) : '',
+            title: (items) => items[0] ? new Date(items[0].parsed.x).toISOString().slice(0, 16).replace('T', ' ') : '',
             label: (item) => {
               const m = item.raw?.m;
               if (m) return `${m.direction} m${m.magnitude}: ${m.text.slice(0, 80)}`;
@@ -600,7 +609,7 @@ function buildScoreChart(canvas, history, markers) {
   return chart;
 }
 
-function renderScoreCharts() {
+async function renderScoreCharts() {
   const container = document.getElementById('charts-score');
   chartScoreInstances.forEach((c) => c.destroy());
   chartScoreInstances = [];
@@ -613,7 +622,15 @@ function renderScoreCharts() {
     ? ((assetsCache.find((a) => a.key === chartFocusKey) || {}).label || chartFocusKey)
     : 'Score par actif';
 
-  const data = focusing ? chartDatas.filter((d) => d.key === chartFocusKey) : chartDatas;
+  // Charge les données en 1d si pas encore en cache pour la période courante
+  if (!chartScoreDatas.length) {
+    const period = document.getElementById('chart-period').value;
+    const keys = assetsCache.map((a) => a.key);
+    const datas = await Promise.all(keys.map((k) => loadAssetChartData(k, period, '1d')));
+    chartScoreDatas = keys.map((k, i) => ({ key: k, history: datas[i].history, markers: datas[i].markers }));
+  }
+
+  const data = focusing ? chartScoreDatas.filter((d) => d.key === chartFocusKey) : chartScoreDatas;
   for (const { key, history, markers } of data) {
     if (!history.length) continue;
     const asset = assetsCache.find((a) => a.key === key);
