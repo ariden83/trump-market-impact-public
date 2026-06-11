@@ -204,6 +204,48 @@ async function loadAssetChartData(key, period, interval) {
   return { history, markers };
 }
 
+async function loadSuccessRates(period) {
+  try {
+    return await fetchJSON(`/api/stats/success-rates?period=${period}`);
+  } catch (err) {
+    console.error('success rates failed', err);
+    return null;
+  }
+}
+
+function rateClass(rate) {
+  if (rate === null) return 'rate-na';
+  if (rate >= 0.6) return 'rate-good';
+  if (rate >= 0.4) return 'rate-mid';
+  return 'rate-bad';
+}
+
+function renderSuccessRates(data) {
+  const tbody = document.getElementById('success-rates-body');
+  if (!tbody) return;
+  tbody.textContent = '';
+  if (!data || !data.assets) return;
+  for (const asset of data.assets) {
+    const tr = document.createElement('tr');
+    const tdLabel = document.createElement('td');
+    tdLabel.textContent = asset.label;
+    tr.appendChild(tdLabel);
+    for (const w of ['1h', '2h', '12h']) {
+      const td = document.createElement('td');
+      const win = asset.windows && asset.windows[w];
+      if (!win || win.total === 0) {
+        td.className = 'rate-na';
+        td.textContent = '—';
+      } else {
+        td.className = rateClass(win.rate);
+        td.textContent = `${Math.round((win.rate || 0) * 100)}% (${win.success}/${win.total})`;
+      }
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+}
+
 async function renderCharts() {
   if (!assetsCache.length) return;
   const period = document.getElementById('chart-period').value;
@@ -245,6 +287,7 @@ async function renderCharts() {
     chartDatas = keys.map((k, i) => ({ key: k, history: datas[i].history, markers: datas[i].markers }));
     chartScoreDatas = []; // invalide le cache score lors d'un changement de période
     if (chartDisplayType === 'score') renderScoreCharts();
+    loadSuccessRates(period).then(renderSuccessRates);
   }
 }
 
