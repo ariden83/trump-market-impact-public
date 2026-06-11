@@ -106,6 +106,21 @@ test('getAssetData failure → asset returns all-null rates', async () => {
   }
 });
 
+test('post mid-candle uses the in-progress candle as reference, not the next one', async () => {
+  const ts = 1000000; // candle starts at ts, post arrives at ts+1800 (mid-candle)
+  const result = await computeSuccessRates({
+    store: fakeStore([post((ts + 1800) * 1000, 'bullish')]),
+    getAssetData: fakeGetAsset([
+      candle(ts, 100),        // in-progress candle when post arrives — should be refCandle
+      candle(ts + 3600, 105), // +1h window candle
+    ]),
+    assets, period: '1y',
+  });
+  // ref = candle@ts (close=100), window = candle@ts+3600 (close=105) → bullish success
+  assert.strictEqual(result.assets[0].windows['1h'].total, 1);
+  assert.strictEqual(result.assets[0].windows['1h'].success, 1);
+});
+
 function postWithMag(timestampMs, direction, magnitude) {
   return {
     id: 'p1', timestamp: timestampMs,

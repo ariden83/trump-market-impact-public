@@ -10,10 +10,12 @@ const WINDOWS = [
 const TOLERANCE = 1800; // seconds — covers Yahoo candle irregularities without jumping a session
 
 function findRefCandle(candles, postTsSec) {
+  let ref = null;
   for (const c of candles) {
-    if (c.timestamp >= postTsSec) return c;
+    if (c.timestamp <= postTsSec) ref = c;
+    else break;
   }
-  return null;
+  return ref;
 }
 
 function findWindowCandle(candles, targetTs) {
