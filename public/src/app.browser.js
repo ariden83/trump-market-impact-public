@@ -204,9 +204,9 @@ async function loadAssetChartData(key, period, interval) {
   return { history, markers };
 }
 
-async function loadSuccessRates(period) {
+async function loadSuccessRates(period, minMagnitude = 1) {
   try {
-    return await fetchJSON(`/api/stats/success-rates?period=${period}`);
+    return await fetchJSON(`/api/stats/success-rates?period=${period}&minMagnitude=${minMagnitude}`);
   } catch (err) {
     console.error('success rates failed', err);
     return null;
@@ -220,8 +220,8 @@ function rateClass(rate) {
   return 'rate-bad';
 }
 
-function renderSuccessRates(data) {
-  const tbody = document.getElementById('success-rates-body');
+function renderSuccessRates(data, tbodyId) {
+  const tbody = document.getElementById(tbodyId);
   if (!tbody) return;
   tbody.textContent = '';
   if (!data || !data.assets) return;
@@ -287,7 +287,15 @@ async function renderCharts() {
     chartDatas = keys.map((k, i) => ({ key: k, history: datas[i].history, markers: datas[i].markers }));
     chartScoreDatas = []; // invalide le cache score lors d'un changement de période
     if (chartDisplayType === 'score') renderScoreCharts();
-    loadSuccessRates(period).then(renderSuccessRates);
+    Promise.all([
+      loadSuccessRates(period, 1),
+      loadSuccessRates(period, 2),
+      loadSuccessRates(period, 3),
+    ]).then(([all, mag2, mag3]) => {
+      renderSuccessRates(all,  'rates-all-body');
+      renderSuccessRates(mag2, 'rates-mag2-body');
+      renderSuccessRates(mag3, 'rates-mag3-body');
+    });
   }
 }
 
