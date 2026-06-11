@@ -196,7 +196,8 @@ function createApp({
   app.get('/api/stats/success-rates', async (req, res) => {
     try {
       const period = ['1mo', '6mo', '1y', '2y'].includes(req.query.period) ? req.query.period : '1y';
-      res.json(await computeSuccessRatesFn({ store: service.getStore(), period }));
+      const minMagnitude = Math.min(3, Math.max(1, parseInt(req.query.minMagnitude, 10) || 1));
+      res.json(await computeSuccessRatesFn({ store: service.getStore(), period, minMagnitude }));
     } catch (err) {
       console.error(err);
       res.status(500).json({ error: 'success rates failed' });

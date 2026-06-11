@@ -300,3 +300,16 @@ test('GET /api/stats/success-rates returns rate data', async () => {
   assert.ok(Array.isArray(body.assets));
   assert.strictEqual(body.assets[0].windows['1h'].rate, 0.6);
 });
+
+test('GET /api/stats/success-rates passes minMagnitude to function', async () => {
+  let received;
+  const app = createApp({
+    service: { getStore: () => ({}) },
+    computeSuccessRatesFn: async ({ minMagnitude }) => {
+      received = minMagnitude;
+      return { period: '1y', assets: [] };
+    },
+  });
+  await get(app, '/api/stats/success-rates?period=1y&minMagnitude=2');
+  assert.strictEqual(received, 2);
+});
