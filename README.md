@@ -6,14 +6,45 @@ un moteur hybride règles + LLM (Claude).
 
 ![homepage](docs/img/homepage.png)
 
+## Fonctionnalités
+
+**Dashboard multi-actifs**
+- Grille de cartes avec le prix en temps réel et la variation journalière de chaque actif
+- Graphiques de cours historiques (bougies horaires) avec marqueurs ▲ haussier / ▼ baissier positionnés sur le cours au moment du post, dimensionnés selon la magnitude de l'impact prédit
+- Sélecteur de période : 1 mois / 6 mois / 1 an / 2 ans
+- Clic sur un actif → focus plein écran sur ce seul graphique
+- Vue Score : superposition de la courbe d'impact Trump (somme algébrique des magnitudes en buckets 1h) et de la variation journalière du cours
+- Zoom et pan synchronisés sur tous les graphiques simultanément ; double-clic pour réinitialiser
+- Export vers Claude : génère un fichier Markdown structuré des posts avec impacts par actif et variation Open→Close du jour
+
+**Fil de posts**
+
+![posts](docs/img/posts.png)
+
+- Défilement infini des posts classifiés, les plus récents en tête
+- Clic sur un post → tiroir d'analyse détaillé : direction + magnitude + rationale par actif, pour l'étage règles et l'étage LLM séparément
+
+**Tableau d'influence**
+- Taux de réussite des prédictions sur +1h, +2h, +12h pour chaque actif
+- Trois déclinaisons empilées : tous les posts / magnitude ≥ 2 / magnitude = 3
+- Suit le sélecteur de période des graphiques
+
+**Archive et analyse**
+- Archive SQLite cumulative des posts (jusqu'à 2 ans de backfill automatique)
+- Moteur hybride : étage règles déterministe toujours actif ; étage LLM uniquement sur les posts au-dessus du seuil de matérialité
+- Retry automatique horaire des analyses LLM en échec transitoire
+
 ## Architecture
 - `src/sources/` — ingestion multi-sources (Truth Social actif, X/Twitter stub désactivé)
-- `src/api/marketData.js` — prix multi-actifs (Yahoo Finance)
-- `src/api/rulesEngine.js` + `src/config/macroTaxonomy.js` — étage règles
+- `src/store/postStore.js` — archive SQLite ; déduplication et persistance des analyses
+- `src/sync/syncService.js` — trois jobs : poll nouveaux posts, backfill historique, reanalyse des posts incomplets
+- `src/api/marketData.js` — prix multi-actifs via Yahoo Finance (bougies 1h, cache 5 min)
+- `src/api/rulesEngine.js` + `src/config/macroTaxonomy.js` — étage règles déterministe
 - `src/llm/claudeClient.js` — étage LLM (structured output + prompt caching)
-- `src/api/impactEngine.js` — fusion hybride
+- `src/api/impactEngine.js` — fusion hybride règles + LLM
+- `src/api/successRates.js` — calcul des taux de réussite par actif et par fenêtre temporelle
 - `index.js` — serveur Express + boucle de polling
-- `public/` — dashboard
+- `public/` — dashboard vanilla JS + Chart.js
 
 ## Prérequis
 - Node.js 18+ (utilise `fetch` et `node --test`)
