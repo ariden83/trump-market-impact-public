@@ -192,6 +192,7 @@ function createApp({
     }
   });
 
+  // no auth required — aggregate stats, no raw post content exposed
   app.get('/api/stats/success-rates', async (req, res) => {
     try {
       const period = ['1mo', '6mo', '1y', '2y'].includes(req.query.period) ? req.query.period : '1y';
