@@ -105,3 +105,51 @@ test('getAssetData failure → asset returns all-null rates', async () => {
     assert.strictEqual(w.rate, null);
   }
 });
+
+function postWithMag(timestampMs, direction, magnitude) {
+  return {
+    id: 'p1', timestamp: timestampMs,
+    impact: { perAsset: { a: { direction, magnitude, confidence: 0.8, rationale: '' } } },
+  };
+}
+
+test('minMagnitude=2 filters out magnitude=1 post', async () => {
+  const ts = 1000000;
+  const result = await computeSuccessRates({
+    store: fakeStore([postWithMag(ts * 1000, 'bullish', 1)]),
+    getAssetData: fakeGetAsset([candle(ts, 100), candle(ts + 3600, 105)]),
+    assets, period: '1y', minMagnitude: 2,
+  });
+  assert.strictEqual(result.assets[0].windows['1h'].total, 0);
+  assert.strictEqual(result.assets[0].windows['1h'].rate, null);
+});
+
+test('minMagnitude=2 counts magnitude=2 post', async () => {
+  const ts = 1000000;
+  const result = await computeSuccessRates({
+    store: fakeStore([postWithMag(ts * 1000, 'bullish', 2)]),
+    getAssetData: fakeGetAsset([candle(ts, 100), candle(ts + 3600, 105)]),
+    assets, period: '1y', minMagnitude: 2,
+  });
+  assert.strictEqual(result.assets[0].windows['1h'].total, 1);
+  assert.strictEqual(result.assets[0].windows['1h'].success, 1);
+});
+
+test('minMagnitude=3 ignores magnitude=2, counts magnitude=3', async () => {
+  const ts = 1000000;
+  const posts = [
+    postWithMag(ts * 1000, 'bullish', 2),
+    postWithMag((ts + 7200) * 1000, 'bullish', 3),
+  ];
+  const cs = [
+    candle(ts, 100), candle(ts + 3600, 105),
+    candle(ts + 7200, 100), candle(ts + 10800, 110),
+  ];
+  const result = await computeSuccessRates({
+    store: fakeStore(posts),
+    getAssetData: fakeGetAsset(cs),
+    assets, period: '1y', minMagnitude: 3,
+  });
+  assert.strictEqual(result.assets[0].windows['1h'].total, 1);
+  assert.strictEqual(result.assets[0].windows['1h'].success, 1);
+});

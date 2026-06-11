@@ -31,6 +31,7 @@ async function computeSuccessRates({
   getAssetData = defaultGetAssetData,
   assets = assetsConfig,
   period = '1y',
+  minMagnitude = 1,
 }) {
   const days = { '1mo': 31, '6mo': 183, '1y': 366, '2y': 731 }[period] || 366;
   const to = Date.now();
@@ -50,6 +51,7 @@ async function computeSuccessRates({
     for (const p of posts) {
       const ai = p.impact && p.impact.perAsset && p.impact.perAsset[asset.key];
       if (!ai || !ai.direction || ai.direction === 'neutral') continue;
+      if (ai.magnitude < minMagnitude) continue;
 
       const refCandle = findRefCandle(candles, p.timestamp / 1000);
       if (!refCandle) continue;
