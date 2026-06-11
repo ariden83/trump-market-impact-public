@@ -93,8 +93,9 @@ main { display: flex; flex-direction: column; gap: 24px; padding: 24px; }
 .chart-card-title { font-size: 14px; color: #9fb3c8; margin-bottom: 0.4rem; }
 .chart-canvas-wrap { position: relative; height: 340px; }
 .charts-grid.focused .chart-canvas-wrap { height: 70vh; }
-.success-rates-section { margin-top: 1.5rem; }
-.success-rates-title { font-size: 14px; color: #9fb3c8; margin: 0 0 0.75rem; font-weight: 600; }
+.influence-section { padding: 1rem; background: #1a1d26; border: 1px solid #2c3140; border-radius: 8px; }
+.influence-title { font-size: 15px; color: #e6e6e6; margin: 0 0 1rem; font-weight: 600; }
+.influence-subtitle { font-size: 13px; color: #9fb3c8; margin: 1rem 0 0.5rem; font-weight: 600; }
 .success-rates-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .success-rates-table th,
 .success-rates-table td { padding: 6px 12px; text-align: left; border-bottom: 1px solid #232733; }
