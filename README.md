@@ -17,6 +17,8 @@ un moteur hybride règles + LLM (Claude).
 - Zoom et pan synchronisés sur tous les graphiques simultanément ; double-clic pour réinitialiser
 - Export vers Claude : génère un fichier Markdown structuré des posts avec impacts par actif et variation Open→Close du jour
 
+![graphic](docs/img/graphic.png)
+
 **Fil de posts**
 
 ![posts](docs/img/posts.png)
