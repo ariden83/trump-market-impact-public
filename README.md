@@ -113,4 +113,13 @@ Quelques observations :
 Les échantillons à magnitude = 3 restent petits (quelques dizaines de posts au maximum) ; les taux à ce niveau sont à lire avec précaution.
 
 ## ⚠️ Avertissement
-Projet expérimental. Les signaux ne sont **pas** des conseils financiers ou d'investissement.
+
+Projet expérimental à vocation exploratoire et éducative. **Les signaux produits ne sont pas des conseils financiers ou d'investissement.**
+
+- **Causalité vs corrélation** : un taux de réussite supérieur à 50% ne prouve pas que les posts de Trump *causent* les mouvements de marché. La corrélation peut être inverse (Trump réagit à ce que font les marchés), retardée, ou purement fortuite sur l'échantillon observé.
+- **Biais de survie et d'échantillon** : l'archive couvre au maximum 2 ans et uniquement les posts que l'outil a réussi à collecter. Les périodes de volatilité extrême ou les événements hors-norme sont sur-représentés dans les posts à forte magnitude.
+- **Moteur de classification imparfait** : le moteur hybride règles + LLM peut mal classifier la direction ou la magnitude d'un post. Les taux de réussite intègrent ces erreurs de classification sans les distinguer des erreurs de prédiction de marché.
+- **Fenêtres temporelles courtes** : les fenêtres +1h, +2h et +12h mesurent des mouvements très courts sur des marchés liquides et bruités. Un résultat à 60% sur 14 échantillons n'est pas statistiquement significatif.
+- **Aucune prise en compte du contexte** : le modèle ignore les heures de marché, les publications économiques concomitantes, la liquidité du moment, ou les positions des grands acteurs.
+
+Ne pas utiliser ces données pour prendre des décisions d'achat ou de vente d'instruments financiers.
