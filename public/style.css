@@ -93,3 +93,14 @@ main { display: flex; flex-direction: column; gap: 24px; padding: 24px; }
 .chart-card-title { font-size: 14px; color: #9fb3c8; margin-bottom: 0.4rem; }
 .chart-canvas-wrap { position: relative; height: 340px; }
 .charts-grid.focused .chart-canvas-wrap { height: 70vh; }
+.success-rates-section { margin-top: 1.5rem; }
+.success-rates-title { font-size: 14px; color: #9fb3c8; margin: 0 0 0.75rem; font-weight: 600; }
+.success-rates-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.success-rates-table th,
+.success-rates-table td { padding: 6px 12px; text-align: left; border-bottom: 1px solid #232733; }
+.success-rates-table th { color: #9aa0ab; font-weight: 400; }
+.success-rates-table td:first-child { color: #e6e6e6; }
+.rate-good { color: #2ecc71; }
+.rate-mid { color: #f0a500; }
+.rate-bad { color: #e74c3c; }
+.rate-na { color: #6b7280; }
