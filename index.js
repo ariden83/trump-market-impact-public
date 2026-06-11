@@ -13,6 +13,7 @@ const { runRules, runLlm } = require('./src/api/impactEngine');
 const { classifyLlmError } = require('./src/llm/llmErrors');
 const assetsConfig = require('./src/config/assets');
 const { buildMarkdown, reactionCandle, evolution } = require('./src/export/exportMarkdown');
+const { computeSuccessRates } = require('./src/api/successRates');
 
 // createApp accepts an injectable service for testing.
 function createApp({
@@ -21,6 +22,7 @@ function createApp({
   auth = defaultAuth,
   onAuthenticated = async () => {},
   getBackfilling = () => false,
+  computeSuccessRatesFn = computeSuccessRates,
 } = {}) {
   const app = express();
   app.use(cors());
@@ -187,6 +189,16 @@ function createApp({
     } catch (err) {
       console.error(err);
       res.status(500).json({ error: 'export failed' });
+    }
+  });
+
+  app.get('/api/stats/success-rates', async (req, res) => {
+    try {
+      const period = ['1mo', '6mo', '1y', '2y'].includes(req.query.period) ? req.query.period : '1y';
+      res.json(await computeSuccessRatesFn({ store: service.getStore(), period }));
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'success rates failed' });
     }
   });
 

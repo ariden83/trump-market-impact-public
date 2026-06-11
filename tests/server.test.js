@@ -280,3 +280,23 @@ test('GET /api/export returns markdown with per-asset Évolution', async () => {
   assert.match(body, /▼ bearish/);
   assert.match(body, /▲ \+2,0 %/);
 });
+
+test('GET /api/stats/success-rates returns rate data', async () => {
+  const fakeRates = {
+    period: '1y',
+    assets: [{ key: 'sp500', label: 'S&P 500', windows: {
+      '1h': { success: 3, total: 5, rate: 0.6 },
+      '2h': { success: 3, total: 5, rate: 0.6 },
+      '12h': { success: 4, total: 5, rate: 0.8 },
+    } }],
+  };
+  const app = createApp({
+    service: { getStore: () => ({}) },
+    computeSuccessRatesFn: async () => fakeRates,
+  });
+  const { status, body } = await get(app, '/api/stats/success-rates?period=1y');
+  assert.strictEqual(status, 200);
+  assert.strictEqual(body.period, '1y');
+  assert.ok(Array.isArray(body.assets));
+  assert.strictEqual(body.assets[0].windows['1h'].rate, 0.6);
+});
