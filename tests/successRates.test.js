@@ -92,3 +92,16 @@ test('total=0 → rate=null (no division by zero)', async () => {
     assert.strictEqual(w.rate, null);
   }
 });
+
+test('getAssetData failure → asset returns all-null rates', async () => {
+  const ts = 1000000;
+  const result = await computeSuccessRates({
+    store: fakeStore([post(ts * 1000, 'bullish')]),
+    getAssetData: async () => { throw new Error('Yahoo unavailable'); },
+    assets, period: '1y',
+  });
+  for (const w of Object.values(result.assets[0].windows)) {
+    assert.strictEqual(w.total, 0);
+    assert.strictEqual(w.rate, null);
+  }
+});
