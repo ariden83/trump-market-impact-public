@@ -93,7 +93,7 @@ npm test     # node --test
 
 Le tableau "Influence des posts sur les actifs" mesure, pour chaque actif, le pourcentage de fois où le marché a évolué dans le sens prédit par le moteur hybride (règles + LLM), sur les 1h, 2h et 12h suivant la bougie en cours au moment du post. Les résultats sont filtrables par magnitude (tous les posts / magnitude ≥ 2 / magnitude = 3).
 
-![results](docs/img/results.png)
+![results](docs/img/improved-result.png)
 
 **Ce qu'on observe sur ~1 an de posts Trump (period=1y) :**
 
